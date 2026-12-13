@@ -1,7 +1,7 @@
 /* Offline shell for WME Operation. Network first, so a new version shows as soon as there is internet.
    Only this app's own files are cached; Supabase data is never cached here. */
-const CACHE='wme-ops-v5';
-const SHELL=['./','index.html','style.css','app.js','config.js','register-sw.js','vendor/supabase.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+const CACHE='wme-ops-v6';
+const SHELL=['./','index.html','style.css','app.js','config.js','register-sw.js','guard.js','vendor/supabase.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;
