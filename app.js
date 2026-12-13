@@ -35,6 +35,8 @@ const I={
  retail:ic('<path d="M4 9h16l-1.5 11h-13z"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/>'),
  pulang:ic('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
  cam:ic('<path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/>'),
+ customer:ic('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>'),
+ wa:ic('<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.3 2.2 2.3 4.2 4.5 4.5l1.2-1.3 2 .9-.4 1.6c-3.8.4-8.2-4-7.8-7.8l1.6-.4.9 2z"/>'),
  copy:ic('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
  laras:ic('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>')};
 const MARK='<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="var(--gold)" stroke-width="1.4"/><circle cx="20" cy="20" r="15" fill="none" stroke="var(--gold)" stroke-width=".6" stroke-dasharray="1.5 2"/><path d="M10 14l4 12 3-8 3 8 3-8 3 8 4-12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
@@ -148,7 +150,7 @@ let rq=false,later=false;
 const typing=()=>{const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='file'};
 function draw(){if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;if(typing()){later=true;return}paint()})}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(later&&!typing()){later=false;paint()}},150));
-const VIEWS=[['kerja','Hari Ni'],['order','Order'],['tracking','Tracking'],['stok','Stok'],['tetapan','Tetapan']];
+const VIEWS=[['kerja','Hari Ni'],['order','Order'],['tracking','Tracking'],['customer','Customer'],['stok','Stok'],['tetapan','Tetapan']];
 function route(){const h=location.hash.slice(1);view=VIEWS.some(v=>v[0]===h)?h:'kerja';paint();scrollTo(0,0)}
 addEventListener('hashchange',route);
 function chrome(){const c=cfg(),st=staffView();
@@ -165,7 +167,7 @@ function paint(){chrome();const v=$('#view');
  const cur=staffView()?'aimy':view;
  v.classList.toggle('wide',cur==='order');
  if(cur==='order'){if(!$('#eo-root')){v.innerHTML=EO.view();EO.mount()}else EO.tally()}
- else v.innerHTML=({kerja:vKerja,tracking:vTracking,stok:()=>vStok(true),tetapan:vTetapan,aimy:()=>vStok(false)}[cur]||vKerja)();
+ else v.innerHTML=({kerja:vKerja,tracking:vTracking,stok:()=>vStok(true),customer:vCustomer,tetapan:vTetapan,aimy:()=>vStok(false)}[cur]||vKerja)();
  renderModal();if(isOwnerView())refreshCode()}
 
 function vNone(){if(NOPROF)return `<section class="card band login"><h1>Belum ada akses</h1><p class="muted" style="margin:0">Akaun ${esc(user&&user.email||'')} belum diberi akses. Minta owner tambah akaun ini.</p><button class="btn" data-act="logout">Log keluar</button></section>`;
@@ -507,6 +509,46 @@ async function copyCode(){if(!PCODE)await buildCode();const ok=await copy(PCODE,
 
 /* ================= TETAPAN (owner) ================= */
 let CF=null,LOGO_UP=false,RST=null;
+/* ---------- Customer ulangan: who hasn't ordered in a while ---------- */
+let CU={d:30,only:false,q:''};
+const FU_DEF='Salam {nama} 😊 Terima kasih pernah order dengan {kedai}. Stok minyak dah cukup lagi? Kalau nak tambah, boleh terus reply mesej ni ya.';
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+function custList(){const m={};
+ for(const o of orders()){if(o.status==='cancelled'||!o.cust)continue;const ph=normPhone(o.cust.phone);if(ph.length<9)continue;
+  const c=m[ph]||(m[ph]={ph,name:'',n:0,q:0,last:0,first:Infinity});c.n++;c.q+=qtyOf(o);if(o.ts>c.last){c.last=o.ts;c.name=(o.cust.name||'').trim()||c.name}c.first=Math.min(c.first,o.ts)}
+ return Object.values(m)}
+function vCustomer(){const all=custList(),now=Date.now(),D=864e5,fu=JSON.parse(lsGet('wme-fu','{}')||'{}');
+ const rep=all.filter(c=>c.n>=2).length,idle=all.filter(c=>now-c.last>=CU.d*D);
+ const q=CU.q.trim().toLowerCase();
+ const L=idle.filter(c=>(!CU.only||c.n>=2)&&(!q||c.name.toLowerCase().includes(q)||c.ph.includes(q.replace(/\D/g,'')||'#')))
+  .sort((a,b)=>b.n-a.n||b.q-a.q||a.last-b.last);
+ const msg=lsGet('wme-fu-msg',FU_DEF),biz=cfg().bizName;
+ const first=n=>{const w=(n||'').replace(/\b(binti|bin|bt|b\.)\b.*$/i,'').trim().split(/\s+/)[0]||'';return w?w[0].toUpperCase()+w.slice(1).toLowerCase():''};
+ const link=c=>'https://wa.me/'+waNum(c.ph)+'?text='+encodeURIComponent(msg.replace(/\{nama\}/g,first(c.name)||'').replace(/\{kedai\}/g,biz).replace(/\s+,/g,',').replace(/Salam\s+😊/,'Salam 😊'));
+ const ago=t=>{const d=Math.floor((now-t)/D);return d<1?'hari ni':d+' hari lalu'};
+ return `<header class="head"><div><h1>Customer</h1><p>Follow up customer yang dah lama tak order</p></div></header>
+ <div class="dtiles">
+  <div class="dt t1"><span class="dl">Semua customer</span><b>${all.length}</b><span class="ds">dari order WhatsApp</span></div>
+  <div class="dt t2"><span class="dl">Customer ulangan</span><b>${rep}</b><span class="ds">order 2 kali atau lebih</span></div>
+  <div class="dt t3"><span class="dl">Lama tak order</span><b>${idle.length}</b><span class="ds">lebih ${CU.d} hari</span></div>
+  <div class="dt t4"><span class="dl">Dah WhatsApp</span><b>${idle.filter(c=>fu[c.ph]&&fu[c.ph]>c.last).length}</b><span class="ds">dari senarai ni</span></div>
+ </div>
+ <section class="card"><div class="ch"><h2>Senarai follow up</h2><span class="chip">${L.length} orang</span></div>
+  <div class="row" style="flex-wrap:wrap;gap:6px">${[30,60,90].map(d=>`<button class="btn sm ${CU.d===d?'pri':''}" data-act="cud" data-v="${d}">Lebih ${d} hari</button>`).join('')}
+   <button class="btn sm ${CU.only?'pri':''}" data-act="cuonly">Ulangan sahaja</button></div>
+  <input id="cuq" class="in" type="search" placeholder="Cari nama atau no telefon" value="${esc(CU.q)}" autocomplete="off">
+  ${L.length?`<div class="cul">${L.map(c=>{const done=fu[c.ph]&&fu[c.ph]>c.last;return `<div class="cu">
+   <div class="cui"><b>${esc(c.name||c.ph)}</b>${c.n>=2?`<span class="chip cuch">${c.n}x order</span>`:''}
+    <span class="small muted">${c.q} botol · terakhir ${fDate(c.last)} (${ago(c.last)})</span>
+    ${done?`<span class="small cudone">✓ Dah WhatsApp ${fDate(fu[c.ph])}</span>`:''}</div>
+   <a class="btn sm wa ${done?'':'pri'}" href="${esc(link(c))}" target="_blank" rel="noopener" data-act="fu" data-ph="${c.ph}">${I.wa}WhatsApp</a></div>`}).join('')}</div>`
+  :`<p class="small muted" style="margin:0">${all.length?'Tiada customer dalam senarai ni. Semua customer order dalam '+CU.d+' hari terakhir 👍':'Belum ada order WhatsApp dalam sistem.'}</p>`}
+ </section>
+ <section class="card"><h2>Mesej follow up</h2>
+  <p class="small muted" style="margin:0">Mesej ni siap ditaip bila tekan WhatsApp. <b>{nama}</b> jadi nama customer, <b>{kedai}</b> jadi nama kedai.</p>
+  <textarea id="cumsg" class="in" rows="4">${esc(msg)}</textarea>
+  <div class="row"><button class="btn sm" data-act="cureset">Guna mesej asal</button></div>
+ </section>`}
 function vTetapan(){if(!CF){const c=cfg();CF={bizName:c.bizName,bizPhone:c.bizPhone,portalUrl:c.portalUrl,prefix:c.prefix,low:c.low,target:c.target||'',phoneFmt:c.phoneFmt,mN:c.items.m.name,mP:c.items.m.price,mW:c.items.m.weight,hN:c.items.h.name,hP:c.items.h.price,hW:c.items.h.weight,tk:leaderNames().join('\n')}}
  const f=(k,l,a='')=>`<label class="f">${l}<input class="i" data-c="${k}" value="${esc(CF[k])}" ${a}></label>`,c=cfg(),old=oldInfo();
  return `${localHint()}<div class="head"><div><h1>Tetapan</h1><p>Hanya owner nampak menu ini.</p></div></div>
@@ -742,7 +784,9 @@ document.addEventListener('click',e=>{
  if(t.dataset.nodel){DEL=null;paint();return}
  if(t.dataset.del){const id=t.dataset.del,col=t.dataset.col==='masuk'?'masuk':'stok';DEL=null;delDoc(col,id).then(()=>{toast('Rekod dipadam');paint()}).catch(fail);return}
  const a=t.dataset.act;
- ({copyportal:()=>copy(PORTAL,'Link portal disalin'),login:doLogin,logout:doLogout,menu:()=>setMenu(!document.body.classList.contains('mopen')),menuclose:()=>setMenu(false),
+ ({fu:()=>{const f=JSON.parse(lsGet('wme-fu','{}')||'{}');f[t.dataset.ph]=Date.now();lsSet('wme-fu',JSON.stringify(f));setTimeout(paint,300)},
+  cud:()=>{CU.d=+t.dataset.v;paint()},cuonly:()=>{CU.only=!CU.only;paint()},cureset:()=>{lsSet('wme-fu-msg',FU_DEF);paint()},
+  copyportal:()=>copy(PORTAL,'Link portal disalin'),login:doLogin,logout:doLogout,menu:()=>setMenu(!document.body.classList.contains('mopen')),menuclose:()=>setMenu(false),
   close:()=>{SH=null;M=null;delete $('#modal').dataset.keep;renderModal();if(later){later=false;paint()}},
   'save-masuk':()=>saveSheet('masuk'),'save-retail':()=>saveSheet('retail'),'save-pulangan':()=>saveSheet('pulangan'),'save-tiktok':()=>saveSheet('tiktok'),'save-laras':()=>saveSheet('laras'),
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
@@ -757,6 +801,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const t=e.target;
  if(t.id&&t.id.startsWith('sh-')&&SH){readSheet();if(SH.t==='tiktok'){const B=tkNames().reduce((a,_,i)=>a+botol((SH.L||{})[i]),0);const el=$('#sh-tot');if(el)el.textContent=`${B} botol`}return}
  if(t.id==='f-phone'){F.phone=t.value;F.dupOk=false;return}if(t.id==='f-name'){F.name=t.value;return}if(t.id==='f-qty'){F.qty=t.value;return}if(t.id==='f-trk'){F.trk=t.value;F.dupOk=false;return}
+ if(t.id==='cuq'){CU.q=t.value;const p=t.selectionStart;paint();const n=$('#cuq');if(n){n.focus();n.setSelectionRange(p,p)}return}
+ if(t.id==='cumsg'){lsSet('wme-fu-msg',t.value);return}
  if(t.id==='q'){Q=t.value;const p=t.selectionStart;paint();const n=$('#q');if(n){n.focus();n.setSelectionRange(p,p)}return}
  if(t.dataset.e&&M&&M.e){M.e[t.dataset.e]=t.value;return}
  if(t.dataset.c&&CF){CF[t.dataset.c]=t.value}});

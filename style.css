@@ -290,3 +290,13 @@ html{background:var(--bg)}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:80;overflow:hidden}
 .confetti i{position:absolute;top:-12px;width:8px;height:14px;border-radius:2px;animation:fall linear forwards}
 @keyframes fall{to{top:105%;transform:translateX(40px) rotate(720deg)}}
+/* customer follow-up */
+#cuq,#cumsg{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:var(--surface);font:inherit;color:inherit}
+#cumsg{resize:vertical;line-height:1.45}
+.cul{display:flex;flex-direction:column;gap:8px}
+.cu{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;background:var(--surface-2)}
+.cui{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cui b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cuch{align-self:flex-start;background:var(--gold-soft);color:var(--gold)}
+.cudone{color:var(--ok);font-weight:600}
+.btn.wa{flex:none}.btn.wa.pri{background:#1F8F55;border-color:#1F8F55;color:#fff}
