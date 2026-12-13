@@ -153,7 +153,7 @@ addEventListener('hashchange',route);
 function chrome(){const c=cfg(),st=staffView();
  document.body.classList.toggle('staff',st);
  const menu=!st&&role!=='none';if(!menu)document.body.classList.remove('mopen');
- $('#top').innerHTML=`${menu?`<button class="mbtn" data-act="menu" aria-label="Buka menu" aria-controls="tabs" aria-expanded="${document.body.classList.contains('mopen')}">${ic('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`:''}<div class="brand">${MARK}<div><b>WARISAN MAKTOK EMPIRE</b><small>WME Operation Hub</small></div></div>
+ $('#top').innerHTML=`${menu?`<button class="mbtn" data-act="menu" aria-label="Buka menu" aria-controls="tabs" aria-expanded="${document.body.classList.contains('mopen')}">${ic('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`:''}<div class="brand"><img class="blogo" src="icons/icon-192.png" alt="Warisan Maktok Empire"><div><b>WARISAN MAKTOK EMPIRE</b><small>WME Operation Hub</small></div></div>
   ${st?(asStaff?`<button class="back" data-act="unstaff" aria-label="Kembali ke skrin owner">Kembali</button>`:`<button class="back" data-act="logout">Log keluar</button>`):role==='none'?'':`<nav>${VIEWS.map(([k,l])=>`<button class="${view===k?'on':''}" data-go="${k}">${l}</button>`).join('')}</nav>`}
   <span class="dot ${(role==='owner'&&loaded.orders)||(role==='staff'&&loaded.stok)?'ok':''}" title="${role==='local'?'Pratonton':'Sambungan'}"></span>`;
  $('#tabs').innerHTML=menu?`<div class="dh"><b>Menu</b><button data-act="menuclose" aria-label="Tutup menu">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`+VIEWS.map(([k,l])=>`<button class="${view===k?'on':''}" data-go="${k}" ${view===k?'aria-current="page"':''}>${I[k]}${l}</button>`).join('')+`<div class="dsp"></div><div class="dme small muted">${esc(user&&user.email||'')}</div><button data-act="logout">${ic('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>')}Log keluar</button>`:''}
@@ -185,12 +185,12 @@ function vKerja(){
  const old=oldInfo(),bk=baki('m'),low=bk<=(c.low||0);
  const out=T=>T.retail+T.agent+T.leader+T.tiktok+T.shopee+T.keluar;
  const hTd=out(tot(td,'m')),hMon=out(tot(td.slice(0,7),'m'));
- const hr=now.getHours(),salam=hr<12?'Selamat pagi':hr<14?'Selamat tengah hari':hr<19?'Selamat petang':'Selamat malam';
+ const hr=now.getHours(),salam=hr<12?'Selamat Pagi':hr<14?'Selamat Tengah Hari':hr<19?'Selamat Petang':'Selamat Malam';
  const portal=new URL('semak/',location.href).href;
  const tile=(cls,icon,lab,val,sub)=>`<div class="dt ${cls}"><span class="di">${icon}</span><span class="dl">${lab}</span><b>${val}</b>${sub?`<span class="ds">${sub}</span>`:''}</div>`;
  const act=(attr,icon,t,sub,badge)=>`<${attr.startsWith('href')?'a':'button'} class="da" ${attr}><span class="di">${icon}</span><span class="dw"><b>${t}</b><span>${sub}</span></span>${badge||''}<span class="dar" aria-hidden="true">›</span></${attr.startsWith('href')?'a':'button'}>`;
  return `${old&&old.real&&!c.lamaAt?`<div class="hint warn">Data lama Order Hub dijumpai dalam browser ini (${old.real} order). <a href="#tetapan" style="color:inherit;font-weight:700">Pindah ke database</a> supaya selamat.</div>`:''}
- <section class="hero"><span class="hd">${fDay(td)} ${now.getFullYear()}</span><h1>${salam}, bos ✨</h1><p>Jom tengok jualan hari ni.</p></section>
+ <section class="hero"><span class="hd">${fDay(td)} ${now.getFullYear()}</span><h1>${salam} Admin &amp; Team ✨</h1><p>Jom tengok jualan hari ni.</p></section>
  <section class="card dcard"><div class="ch"><h2 class="dh2">Order aktif</h2><button class="dlink" data-go="tracking">Semua order →</button></div>
   ${noTrk.length?`<p class="small muted" style="margin:0"><b style="color:var(--fg)">${noTrk.length}</b> order belum ada tracking${late.length?` · <b style="color:var(--bad)">${late.length} lebih 3 hari</b>`:''}</p>
   <div class="list">${(late.length?late:noTrk).slice(0,3).map(o=>`<button class="it" data-open="${esc(o.id)}"><b>${esc((o.cust&&o.cust.name)||fPhone(o.cust&&o.cust.phone))}</b><span class="chip ${Date.now()-o.ts>3*864e5?'bad':'warn'}">${fDate(o.ts)}</span><span class="t"><span class="mono">${esc(o.no||'')}</span><span>${esc(itemsTxt(o))}</span></span></button>`).join('')}</div>`

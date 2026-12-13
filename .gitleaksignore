@@ -1,0 +1,3 @@
+# Public by design: Supabase publishable key (protected by RLS) and the vendored supabase-js library
+config.js:generic-api-key:5
+vendor/supabase.js:generic-api-key:1
