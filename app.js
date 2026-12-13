@@ -167,7 +167,8 @@ function drawerHTML(){const mine=myViews().map(v=>v[0]),lab=Object.fromEntries(V
   <div class="dlogo"><img src="icons/icon-192.png" alt=""></div><b>Warisan Maktok Empire</b><small>Operation Hub</small>
   <svg class="dwave" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg></div>
  <div class="dbody">${DGROUPS.map(([g,ks])=>{const L=ks.filter(k=>mine.includes(k));return L.length?`<div class="dg">${g}</div>`+L.map(k=>`<button class="di-${k} ${view===k?'on':''}" data-go="${k}" ${view===k?'aria-current="page"':''}><span class="dic">${I[k]}</span>${lab[k]}</button>`).join(''):''}).join('')}
- <div class="dsp"></div><div class="dme small muted">${esc(user&&user.email||'')}</div><button class="dout" data-act="logout"><span class="dic">${ic('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>')}</span>Log keluar</button></div>`}
+ <div class="dsp"></div><div class="dme small muted">${esc(user&&user.email||'')}</div><button class="dout" data-act="logout"><span class="dic">${ic('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>')}</span>Log keluar</button>
+ <a class="dcred" href="https://aleeyaa-studio.github.io/" target="_blank" rel="noopener"><span>Dibangunkan oleh</span><img src="icons/aleeyaa-studio.png" alt="Aleeyaa Studio" width="120" height="53"></a></div>`}
 function chrome(){const c=cfg(),st=staffView();
  document.body.classList.toggle('staff',st);
  const menu=!st&&role!=='none';if(!menu)document.body.classList.remove('mopen');
