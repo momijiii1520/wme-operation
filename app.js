@@ -104,9 +104,11 @@ async function startSession(){
  if(!user){role='none';draw();return}
  const {data:p,error}=await SB.from('profiles').select('role,name').eq('user_id',user.id).maybeSingle();
  if(error||!p){NOPROF=true;role='none';draw();return}
- ME=p;NOPROF=false;db=makeDb();role=p.role==='owner'?'owner':'staff';assets=role==='owner';
- if(role==='owner'){sub('orders');sub('config')}
- sub('stok');sub('masuk');draw();
+ ME=p;NOPROF=false;db=makeDb();role=p.role==='owner'?'owner':p.role==='order'?'order':'staff';assets=role==='owner';
+ if(role==='owner'||role==='order'){sub('orders');sub('config')}
+ if(role!=='order'){sub('stok');sub('masuk')}
+ if(role==='order'&&!ORDER_VIEWS.includes(view))location.hash='order';
+ draw();
 }
 async function doLogin(){const e=($('#lgEmail')||{}).value||'',pw=($('#lgPass')||{}).value||'';LG.email=e.trim();
  if(!LG.email||!pw){LG.err='Isi email dan password.';paint();return}
@@ -151,20 +153,23 @@ const typing=()=>{const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SEL
 function draw(){if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;if(typing()){later=true;return}paint()})}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(later&&!typing()){later=false;paint()}},150));
 const VIEWS=[['kerja','Hari Ni'],['order','Order'],['tracking','Tracking'],['customer','Customer'],['stok','Stok'],['tetapan','Tetapan']];
-function route(){const h=location.hash.slice(1);view=VIEWS.some(v=>v[0]===h)?h:'kerja';paint();scrollTo(0,0)}
+/* Admin Order (role 'order') sees only the Order and Tracking pages */
+const ORDER_VIEWS=['order','tracking'];
+const myViews=()=>role==='order'?VIEWS.filter(v=>ORDER_VIEWS.includes(v[0])):VIEWS;
+function route(){const h=location.hash.slice(1);view=myViews().some(v=>v[0]===h)?h:(role==='order'?'order':'kerja');paint();scrollTo(0,0)}
 addEventListener('hashchange',route);
 function chrome(){const c=cfg(),st=staffView();
  document.body.classList.toggle('staff',st);
  const menu=!st&&role!=='none';if(!menu)document.body.classList.remove('mopen');
  $('#top').innerHTML=`${menu?`<button class="mbtn" data-act="menu" aria-label="Buka menu" aria-controls="tabs" aria-expanded="${document.body.classList.contains('mopen')}">${ic('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`:''}<div class="brand"><img class="blogo" src="icons/icon-192.png" alt="Warisan Maktok Empire"><div><b>WARISAN MAKTOK EMPIRE</b><small>WME Operation Hub</small></div></div>
-  ${st?(asStaff?`<button class="back" data-act="unstaff" aria-label="Kembali ke skrin owner">Kembali</button>`:`<button class="back" data-act="logout">Log keluar</button>`):role==='none'?'':`<nav>${VIEWS.map(([k,l])=>`<button class="${view===k?'on':''}" data-go="${k}">${l}</button>`).join('')}</nav>`}
-  <span class="dot ${(role==='owner'&&loaded.orders)||(role==='staff'&&loaded.stok)?'ok':''}" title="${role==='local'?'Pratonton':'Sambungan'}"></span>`;
- $('#tabs').innerHTML=menu?`<div class="dh"><b>Menu</b><button data-act="menuclose" aria-label="Tutup menu">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`+VIEWS.map(([k,l])=>`<button class="${view===k?'on':''}" data-go="${k}" ${view===k?'aria-current="page"':''}>${I[k]}${l}</button>`).join('')+`<div class="dsp"></div><div class="dme small muted">${esc(user&&user.email||'')}</div><button data-act="logout">${ic('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>')}Log keluar</button>`:''}
+  ${st?(asStaff?`<button class="back" data-act="unstaff" aria-label="Kembali ke skrin owner">Kembali</button>`:`<button class="back" data-act="logout">Log keluar</button>`):role==='none'?'':`<nav>${myViews().map(([k,l])=>`<button class="${view===k?'on':''}" data-go="${k}">${l}</button>`).join('')}</nav>`}
+  <span class="dot ${((role==='owner'||role==='order')&&loaded.orders)||(role==='staff'&&loaded.stok)?'ok':''}" title="${role==='local'?'Pratonton':'Sambungan'}"></span>`;
+ $('#tabs').innerHTML=menu?`<div class="dh"><b>Menu</b><button data-act="menuclose" aria-label="Tutup menu">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`+myViews().map(([k,l])=>`<button class="${view===k?'on':''}" data-go="${k}" ${view===k?'aria-current="page"':''}>${I[k]}${l}</button>`).join('')+`<div class="dsp"></div><div class="dme small muted">${esc(user&&user.email||'')}</div><button data-act="logout">${ic('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>')}Log keluar</button>`:''}
 const setMenu=o=>{document.body.classList.toggle('mopen',o);const b=$('.mbtn');if(b)b.setAttribute('aria-expanded',o);if(o){const f=$('#tabs .on')||$('#tabs button');f&&f.focus()}else if(b&&document.activeElement&&$('#tabs').contains(document.activeElement))b.focus()};
 function paint(){chrome();const v=$('#view');
  if(role==='loading'){v.innerHTML=`<div class="empty"><b>Memuatkan…</b></div>`;return}
  if(role==='none'){v.innerHTML=vNone();renderModal();return}
- const cur=staffView()?'aimy':view;
+ let cur=staffView()?'aimy':view;if(role==='order'&&!ORDER_VIEWS.includes(cur))cur='order';
  v.classList.toggle('wide',cur==='order');
  if(cur==='order'){if(!$('#eo-root')){v.innerHTML=EO.view();EO.mount()}else EO.tally()}
  else v.innerHTML=({kerja:vKerja,tracking:vTracking,stok:()=>vStok(true),customer:vCustomer,tetapan:vTetapan,aimy:()=>vStok(false)}[cur]||vKerja)();
@@ -386,6 +391,7 @@ function vTracking(){
  const list=all.filter(o=>{if(FL==='no'&&(o.tracking||o.status==='cancelled'))return false;if(FL==='shipped'&&o.status!=='shipped')return false;if(FL==='delivered'&&o.status!=='delivered')return false;
   if(!q)return true;return((o.cust&&o.cust.name)||'').toUpperCase().includes(q)||String(o.tracking||'').includes(q)||String(o.no||'').toUpperCase().includes(q)||(qd.length>=4&&normPhone(o.cust&&o.cust.phone).includes(qd))});
  return `${localHint()}<div class="head"><div><h1>Tracking</h1><p>${all.length} order dalam sistem</p></div></div>
+ <p class="hint" style="margin:0">🚚 Order yang dah dipos akan ditanda <b>diterima</b> secara automatik selepas 7 hari.</p>
  ${impCard()}${syncCard()}
  <section class="card"><div class="ch"><h2>Semua order</h2></div>
   <input class="i" id="q" placeholder="Cari no telefon, nama atau tracking" value="${esc(Q)}">
@@ -484,7 +490,7 @@ function orderSheet(){const o=S.orders[M.id];if(!o){M=null;return''}
  ${o.cust&&o.cust.addr?`<p class="small muted" style="margin:0">Alamat: ${esc(o.cust.addr)}</p>`:''}
  <button class="btn pri wide" data-act="saveedit">Simpan</button>
  <div class="row">${o.status==='shipped'?`<button class="btn sm" data-act="delivered">Tanda diterima</button>`:''}${o.status!=='cancelled'?(M.cx?`<span class="small">Batalkan order? Stok dikembalikan.</span><button class="btn sm danger" data-act="cancel">Ya, batal</button><button class="btn sm" data-act="nocx">Tidak</button>`:`<button class="btn sm" data-act="askcx">Batal order</button>`):''}
- <span style="flex:1"></span>${M.del?`<span class="small">Padam rekod?</span><button class="btn sm danger" data-act="delorder">Ya, padam</button><button class="btn sm" data-act="nodelo">Tidak</button>`:`<button class="btn sm danger" data-act="askdelo">Padam</button>`}</div></div></div>`}
+ <span style="flex:1"></span>${M.del?`<span class="small">Padam rekod?</span><button class="btn sm danger" data-act="delorder">Ya, padam</button><button class="btn sm" data-act="nodelo">Tidak</button>`:isOwnerView()?`<button class="btn sm danger" data-act="askdelo">Padam</button>`:''}</div></div></div>`}
 async function saveEdit(){const o=S.orders[M.id],E=M.e,ph=normPhone(E.phone),t=cleanTrk(E.trk),ts=Date.now();if(ph.length<10)return toast('No telefon tak sah');
  const d={cust:{...(o.cust||{}),phone:ph,name:E.name.trim()},tracking:t,updated:ts};
  if(t&&!o.tracking){d.status='shipped';d.shippedAt=ts;d.hist=[...(o.hist||[]),{s:'shipped',ts}].slice(-30)}
