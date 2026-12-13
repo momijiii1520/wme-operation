@@ -1,0 +1,737 @@
+
+"use strict";
+{
+/* ================= helpers ================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const qn=v=>{const n=parseInt(v,10);return n>0?n:0};
+const pad=n=>String(n).padStart(2,'0'),pad3=n=>String(n).padStart(3,'0');
+const dayOf=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const today=()=>dayOf(Date.now());
+const BL=['Jan','Feb','Mac','Apr','Mei','Jun','Jul','Ogo','Sep','Okt','Nov','Dis'];
+const HR=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+const fDate=ts=>{const d=new Date(ts);return d.getDate()+' '+BL[d.getMonth()]+' '+d.getFullYear()};
+const fTime=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const fDay=s=>{const [y,m,d]=s.split('-').map(Number);const x=new Date(y,m-1,d);return HR[x.getDay()]+', '+d+' '+BL[m-1]};
+const r2=n=>Math.round(n*100)/100;
+function normPhone(p){let d=String(p||'').replace(/\D/g,'');if(!d)return'';if(d.startsWith('60'))d='0'+d.slice(2);else if(!d.startsWith('0'))d='0'+d;return d}
+const fPhone=p=>{const n=normPhone(p);return n.length===10?n.slice(0,3)+'-'+n.slice(3,6)+' '+n.slice(6):n.length===11?n.slice(0,3)+'-'+n.slice(3,7)+' '+n.slice(7):n};
+const waNum=p=>{const n=normPhone(p);return n.startsWith('0')?'6'+n:n};
+function cleanTrk(raw){const s=String(raw||'').trim();if(!s)return'';
+ let m=s.match(/track\?(?:[a-z_]+=)?([A-Za-z0-9]{6,})/i)||s.match(/https?:\/\/\S*?[\/=]([A-Za-z0-9]{8,})\b/i);if(m)return m[1].toUpperCase();
+ const t=s.split(/[\s,;:]+/).filter(x=>/^[A-Za-z0-9\-]{8,}$/.test(x)&&/\d/.test(x));if(t.length)return t[t.length-1].toUpperCase();
+ return s.replace(/\s+/g,'').toUpperCase()}
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const ic=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const I={
+ kerja:ic('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
+ order:ic('<path d="M9 4h6v3H9z"/><path d="M15 5h3v16H6V5h3"/><path d="M9 12h6M9 16h4"/>'),
+ tracking:ic('<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>'),
+ stok:ic('<path d="M12 3 3 7.5l9 4.5 9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5 12 21l9-4.5"/>'),
+ tetapan:ic('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'),
+ masuk:ic('<path d="M12 4v12M6 10l6 6 6-6"/><path d="M4 20h16"/>'),
+ tiktok:ic('<path d="M14 3v11a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.6 2.4 4.4 5 4.6"/>'),
+ retail:ic('<path d="M4 9h16l-1.5 11h-13z"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/>'),
+ pulang:ic('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
+ cam:ic('<path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/>'),
+ copy:ic('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
+ laras:ic('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>')};
+const MARK='<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="var(--gold)" stroke-width="1.4"/><circle cx="20" cy="20" r="15" fill="none" stroke="var(--gold)" stroke-width=".6" stroke-dasharray="1.5 2"/><path d="M10 14l4 12 3-8 3 8 3-8 3 8 4-12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+
+/* ================= state & store ================= */
+const DEF={bizName:'Warisan Maktok Empire',bizPhone:'',portalUrl:'',prefix:'WME',low:20,phoneFmt:'bare',
+ items:{m:{name:'Minyak aura saraf',price:30,weight:0.1},h:{name:'Habbatus sauda',price:25,weight:0.01}}};
+/* TikTok leader names live in the stok collection (doc cfg-leaders) so Aimy can read them */
+const DEF_LEADERS=['Wahidah','Nadiah','Ain','Qusairi','Aliya','Shauqi','Atiq'];
+const leaderNames=()=>{const d=S.stok['cfg-leaders'];return d&&Array.isArray(d.names)&&d.names.length?d.names:DEF_LEADERS};
+const tkNames=()=>['HQ',...leaderNames()];
+/* total bottles typed by Aimy for one leader: whole number 0..9999, anything else counts as 0 */
+const botol=v=>{const n=parseInt(String(v??'').replace(/[^\d]/g,''),10);return Number.isFinite(n)&&n>0&&n<10000?n:0};
+/* reads what leaders write under the waybill PDF: "1" · "1,1" · "2,1,1,2,4" (bottles per waybill) · "1 x 22 2 x 1" (bottles x waybills) */
+function smartCount(str){let s=String(str||'').toLowerCase(),b=0,w=0;
+ s=s.replace(/(\d+)\s*(?:botol|btl|b)?\s*[x×*]\s*(\d+)/g,(_,a,c)=>{b+=(+a)*(+c);w+=+c;return ' '});
+ (s.match(/\d+/g)||[]).forEach(n=>{b+=+n;w+=1});return{b,w}}
+const ITEM={m:'Minyak',h:'Habbatus'};
+let S={orders:{},stok:{},masuk:{},config:{}},db=null,user=null,assets=null,dl,role='loading',asStaff=false,view='kerja';
+const loaded={},errs={};
+const cfg=()=>{const c=S.config.main||{},it=c.items||{};return{...DEF,...c,items:{m:{...DEF.items.m,...(it.m||{})},h:{...DEF.items.h,...(it.h||{})}}}};
+const orders=()=>Object.entries(S.orders).map(([id,o])=>({id,...o})).sort((a,b)=>(b.ts||0)-(a.ts||0));
+const qtyOf=o=>o.qty!=null?N(o.qty):(o.items||[]).reduce((a,i)=>a+N(i.qty),0);
+const isOwnerView=()=>role==='owner'||role==='local';
+const staffView=()=>role==='staff'||asStaff;
+async function setDoc(col,id,d){if(db)await db.collection(col).doc(id).set(d);else{S[col][id]=d;draw()}}
+async function upd(col,id,d){if(db)await db.collection(col).doc(id).update(d);else{S[col][id]={...(S[col][id]||{}),...d};draw()}}
+async function delDoc(col,id){if(db)await db.collection(col).doc(id).delete();else{delete S[col][id];draw()}}
+async function setCfg(d){const cur=S.config.main;if(db){if(cur)await db.collection('config').doc('main').update(d);else await db.collection('config').doc('main').set({...DEF,...d})}else{S.config.main={...(cur||DEF),...d};draw()}}
+function fail(e){console.error(e);toast(e&&e.code==='quota_exceeded'?'Storan penuh. Hubungi owner.':role==='staff'?'Tak dapat simpan. Semak internet, atau minta owner semak akses akaun ini.':'Tak dapat simpan. Semak internet dan cuba lagi.')}
+async function pool(list,fn,n=8,onStep){let i=0,done=0,bad=0;const run=async()=>{while(i<list.length){const x=list[i++];try{await fn(x)}catch(e){bad++;console.error(e)}done++;onStep&&onStep(done)}};await Promise.all(Array.from({length:Math.min(n,list.length)},run));return bad}
+
+function sub(col){db.collection(col).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=d.data());S[col]=o;if(!(snap.metadata&&snap.metadata.fromCache))loaded[col]=true;draw()},err=>{console.error(err);errs[col]=err;draw()})}
+/* ================= Supabase connection =================
+   Same shape as the old claude.ai db: collection(col).doc(id).set/update/delete + onSnapshot,
+   backed by table public.docs (col,id,data). Row Level Security decides who may read/write what. */
+const SB=window.supabase.createClient(window.WME_CONFIG.supabaseUrl,window.WME_CONFIG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+let ME=null,NOPROF=false,LG={email:'',err:'',busy:false};
+function makeDb(){
+ const cache={},subs={};let chan=null;
+ const emit=col=>{const m=cache[col]||{};const snap={docs:Object.entries(m).map(([id,d])=>({id,data:()=>d})),metadata:{fromCache:false}};(subs[col]||[]).forEach(f=>f(snap))};
+ async function loadAll(col){const out={};for(let from=0;;from+=1000){const {data,error}=await SB.from('docs').select('id,data').eq('col',col).order('id').range(from,from+999);if(error)throw error;data.forEach(r=>out[r.id]=r.data);if(data.length<1000)break}return out}
+ function live(){if(chan)return;chan=SB.channel('docs-live').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{
+   const r=p.eventType==='DELETE'?p.old:p.new;const col=r&&r.col;if(!col||!cache[col])return;
+   if(p.eventType==='DELETE')delete cache[col][r.id];else cache[col][r.id]=r.data;emit(col)}).subscribe()}
+ const put=async(col,id,d)=>{const {error}=await SB.from('docs').upsert({col,id,data:d});if(error)throw error;(cache[col]=cache[col]||{})[id]=d;emit(col)};
+ return{
+  collection(col){return{
+   doc(id){return{
+    set:d=>put(col,id,d),
+    update:d=>put(col,id,{...((cache[col]||{})[id]||{}),...d}),
+    async delete(){const {error}=await SB.from('docs').delete().eq('col',col).eq('id',id);if(error)throw error;if(cache[col])delete cache[col][id];emit(col)}}},
+   onSnapshot(cb,err){(subs[col]=subs[col]||[]).push(cb);live();loadAll(col).then(m=>{cache[col]=m;emit(col)}).catch(e=>err&&err(e))}}},
+  /* phones sleep and miss live events: reload everything when the app comes back */
+  async reload(){for(const col of Object.keys(subs)){try{cache[col]=await loadAll(col);emit(col)}catch(e){console.error(e)}}}}}
+async function boot(){
+ route();
+ let session=null;try{({data:{session}}=await SB.auth.getSession())}catch(e){}
+ if(!session){role='none';draw();return}
+ await startSession();
+}
+async function startSession(){
+ const {data}=await SB.auth.getUser();user=data&&data.user;
+ if(!user){role='none';draw();return}
+ const {data:p,error}=await SB.from('profiles').select('role,name').eq('user_id',user.id).maybeSingle();
+ if(error||!p){NOPROF=true;role='none';draw();return}
+ ME=p;NOPROF=false;db=makeDb();role=p.role==='owner'?'owner':'staff';assets=role==='owner';
+ if(role==='owner'){sub('orders');sub('config')}
+ sub('stok');sub('masuk');draw();
+}
+async function doLogin(){const e=($('#lgEmail')||{}).value||'',pw=($('#lgPass')||{}).value||'';LG.email=e.trim();
+ if(!LG.email||!pw){LG.err='Isi email dan password.';paint();return}
+ LG.busy=true;LG.err='';paint();
+ const {error}=await SB.auth.signInWithPassword({email:LG.email,password:pw});
+ LG.busy=false;if(error){LG.err=/invalid/i.test(error.message)?'Email atau password salah.':'Tak dapat log masuk. Semak internet dan cuba lagi.';paint();return}
+ role='loading';paint();await startSession()}
+async function doLogout(){try{await SB.auth.signOut()}catch(e){}location.hash='';location.reload()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&db)db.reload()});
+addEventListener('online',()=>{if(db)db.reload()});
+
+/* ================= stock ledger =================
+   t: masuk(+) spx(-) retail(-) tiktok(-) pulangan(+) reject(0, record only) batal(+) laras(signed qty) */
+const EFF={masuk:1,spx:-1,spxl:-1,retail:-1,leader:-1,agent:-1,tiktok:-1,shopee:-1,pulangan:1,keluar:-1,reject:0,batal:1};
+const TL={masuk:'Stok masuk',spx:'Retail WhatsApp HQ',spxl:'Leader SPX',retail:'HQ',leader:'Leader',agent:'Agent',tiktok:'TikTok',shopee:'Shopee',pulangan:'Masuk balik',keluar:'Keluar stok',reject:'Reject (pecah)',batal:'Order batal',laras:'Laras stok'};
+/* Pulangan Stok reasons: the first two put bottles back on the shelf, the rest take them out */
+const SEBAB_IN=['Return','Cancel yg dh pos keluar'],SEBAB_OUT=['Free','Pecah','Hilang','Ganti','Infaq'];
+/* report group of an entry: retail = WhatsApp HQ + pickup/depan; leader = leader SPX + leader ambil sendiri */
+const cat=e=>e.t==='spx'?'retail':e.t==='spxl'?'leader':e.t==='retail'&&/leader/i.test(e.jenis||'')?'leader':e.t;
+const viaSpx=e=>e.t==='spx'||e.t==='spxl';
+/* stock-in and count corrections live in "masuk" (only the owner can write it); everything Aimy records lives in "stok" */
+const OWNER_T=['masuk','laras'];
+const stokList=()=>[...Object.entries(S.stok).map(([id,e])=>({id,col:'stok',...e})),...Object.entries(S.masuk||{}).map(([id,e])=>({id,col:'masuk',...e}))].sort((a,b)=>(b.ts||0)-(a.ts||0));
+const effOf=e=>e.t==='laras'?N(e.qty):(EFF[e.t]||0)*N(e.qty);
+const baki=k=>stokList().filter(e=>e.item===k).reduce((a,e)=>a+effOf(e),0);
+/* totals by report group for entries whose date starts with prefix ('2026-11' = month, '2026-11-23' = day) */
+const isPost=e=>viaSpx(e)||e.cara==='postage';
+function tot(prefix,k){const o={masuk:0,retail:0,leader:0,agent:0,tiktok:0,shopee:0,pulangan:0,keluar:0,reject:0,retailPost:0,leaderPost:0,agentPost:0,wb:0,why:{},people:{}};
+ const P=n=>o.people[n]=o.people[n]||{tiktok:0,shopee:0,manual:0};
+ stokList().filter(e=>String(e.d||'').startsWith(prefix)&&(!k||e.item===k)).forEach(e=>{const c=cat(e),q=N(e.qty);if(!(c in o)||typeof o[c]!=='number')return;o[c]+=q;
+  if(c==='retail'&&isPost(e))o.retailPost+=q;if(c==='leader'&&isPost(e))o.leaderPost+=q;if(c==='agent'&&isPost(e))o.agentPost+=q;
+  if(c==='tiktok'||c==='shopee'){P(e.leader||'Lain-lain')[c]+=q;o.wb+=N(e.wb)}
+  if(c==='leader'&&e.leader)P(e.leader).manual+=q;
+  if(c==='pulangan'||c==='keluar'){const w=e.sebab||(c==='pulangan'?'Return':'Lain-lain');o.why[w]=(o.why[w]||0)+q}});return o}
+const bakiAt=(k,lastDay)=>stokList().filter(e=>e.item===k&&String(e.d||'')<=lastDay).reduce((a,e)=>a+effOf(e),0);
+async function addStok(e){await setDoc(OWNER_T.includes(e.t)?'masuk':'stok',newId('s'),{...e,ts:Date.now(),d:e.d||today()})}
+async function addSpx(d,k,q,sign=1,t='spx'){if(!q)return;const id=`${t}-${d}-${k}`,cur=S.stok[id];const nq=Math.max(0,N(cur&&cur.qty)+sign*q);await setDoc('stok',id,{t,item:k,qty:nq,d,ts:Date.now()})}
+
+/* ================= render loop ================= */
+let rq=false,later=false;
+const typing=()=>{const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='file'};
+function draw(){if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;if(typing()){later=true;return}paint()})}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(later&&!typing()){later=false;paint()}},150));
+const VIEWS=[['kerja','Hari Ni'],['order','Order'],['tracking','Tracking'],['stok','Stok'],['tetapan','Tetapan']];
+function route(){const h=location.hash.slice(1);view=VIEWS.some(v=>v[0]===h)?h:'kerja';paint();scrollTo(0,0)}
+addEventListener('hashchange',route);
+function chrome(){const c=cfg(),st=staffView();
+ document.body.classList.toggle('staff',st);
+ const menu=!st&&role!=='none';if(!menu)document.body.classList.remove('mopen');
+ $('#top').innerHTML=`${menu?`<button class="mbtn" data-act="menu" aria-label="Buka menu" aria-controls="tabs" aria-expanded="${document.body.classList.contains('mopen')}">${ic('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`:''}<div class="brand">${MARK}<div><b>WARISAN MAKTOK EMPIRE</b><small>WME Operation Hub</small></div></div>
+  ${st?(asStaff?`<button class="back" data-act="unstaff" aria-label="Kembali ke skrin owner">Kembali</button>`:`<button class="back" data-act="logout">Log keluar</button>`):role==='none'?'':`<nav>${VIEWS.map(([k,l])=>`<button class="${view===k?'on':''}" data-go="${k}">${l}</button>`).join('')}</nav>`}
+  <span class="dot ${(role==='owner'&&loaded.orders)||(role==='staff'&&loaded.stok)?'ok':''}" title="${role==='local'?'Pratonton':'Sambungan'}"></span>`;
+ $('#tabs').innerHTML=menu?`<div class="dh"><b>Menu</b><button data-act="menuclose" aria-label="Tutup menu">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`+VIEWS.map(([k,l])=>`<button class="${view===k?'on':''}" data-go="${k}" ${view===k?'aria-current="page"':''}>${I[k]}${l}</button>`).join('')+`<div class="dsp"></div><div class="dme small muted">${esc(user&&user.email||'')}</div><button data-act="logout">${ic('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>')}Log keluar</button>`:''}
+const setMenu=o=>{document.body.classList.toggle('mopen',o);const b=$('.mbtn');if(b)b.setAttribute('aria-expanded',o);if(o){const f=$('#tabs .on')||$('#tabs button');f&&f.focus()}else if(b&&document.activeElement&&$('#tabs').contains(document.activeElement))b.focus()};
+function paint(){chrome();const v=$('#view');
+ if(role==='loading'){v.innerHTML=`<div class="empty"><b>Memuatkan…</b></div>`;return}
+ if(role==='none'){v.innerHTML=vNone();renderModal();return}
+ const cur=staffView()?'aimy':view;
+ v.classList.toggle('wide',cur==='order');
+ if(cur==='order'){if(!$('#eo-root')){v.innerHTML=EO.view();EO.mount()}else EO.tally()}
+ else v.innerHTML=({kerja:vKerja,tracking:vTracking,stok:()=>vStok(true),tetapan:vTetapan,aimy:()=>vStok(false)}[cur]||vKerja)();
+ renderModal();if(isOwnerView())refreshCode()}
+
+function vNone(){if(NOPROF)return `<section class="card band login"><h1>Belum ada akses</h1><p class="muted" style="margin:0">Akaun ${esc(user&&user.email||'')} belum diberi akses. Minta owner tambah akaun ini.</p><button class="btn" data-act="logout">Log keluar</button></section>`;
+ return `<section class="card band login"><h1>Log masuk</h1><p class="muted" style="margin:0">Guna email dan password yang owner beri.</p>
+  <label class="f">Email<input class="i" id="lgEmail" type="email" autocomplete="username" inputmode="email" value="${esc(LG.email)}"></label>
+  <label class="f">Password<input class="i" id="lgPass" type="password" autocomplete="current-password"></label>
+  ${LG.err?`<div class="hint warn">${esc(LG.err)}</div>`:''}
+  <button class="btn pri wide" data-act="login" ${LG.busy?'disabled':''}>${LG.busy?'Sedang log masuk…':'Log masuk'}</button>
+  <p class="small muted" style="margin:0">Lupa password? Minta owner set semula.</p></section>`}
+const localHint=()=>'';
+
+/* ================= HARI NI (owner) ================= */
+function vKerja(){
+ const os=orders(),td=today(),c=cfg();
+ const savedToday=os.filter(o=>o.src==='wa'&&dayOf(o.ts)===td).length;
+ const noTrk=os.filter(o=>!o.tracking&&o.status!=='cancelled'&&o.status!=='delivered');
+ const pend=pendingSync();
+ const T=tot(td,'m');
+ const late=noTrk.filter(o=>Date.now()-o.ts>3*864e5);
+ const old=oldInfo();
+ const b={m:baki('m')};
+ return `${localHint()}
+ ${old&&old.real&&!c.lamaAt?`<div class="hint warn">Data lama Order Hub dijumpai dalam browser ini (${old.real} order). <a href="#tetapan" style="color:inherit;font-weight:700">Pindah ke database</a> supaya selamat.</div>`:''}
+ <div class="head"><div><h1>Kerja Hari Ni</h1><p>${fDay(td)}</p></div></div>
+ <section class="card band"><h2>Aliran order harian</h2><div class="steps">
+  <div class="step"><span class="n ${savedToday?'done':''}">1</span><div><b>Order WhatsApp → SPX</b><span>${savedToday?savedToday+' order disimpan hari ni':'Belum ada order disimpan hari ni'}</span></div><button class="btn sm" data-go="order">Buka</button></div>
+  <div class="step"><span class="n ${noTrk.length?'':'done'}">2</span><div><b>Import tracking dari SPX</b><span>${noTrk.length?noTrk.length+' order belum ada tracking':'Semua order ada tracking'}</span></div><button class="btn sm" data-go="tracking">Buka</button></div>
+  <div class="step"><span class="n ${pend?'':'done'}">3</span><div><b>Kemas kini portal customer</b><span>${pend?pend+' perubahan belum dihantar':'Portal dah terkini'}</span></div>${pend?`<button class="btn sm pri" data-act="copycode">Salin kod</button>`:'<span class="chip ok">Siap</span>'}</div>
+ </div></section>
+ <section class="card"><div class="ch"><h2>Stok</h2><button class="btn sm" data-go="stok">Buka</button></div>
+  ${balCards(b,c)}${todayBoxes(T)}
+ </section>
+ ${late.length?`<section class="card"><div class="ch"><h2>Perlu perhatian</h2><span class="chip bad">${late.length}</span></div><p class="small muted" style="margin:0">Order lebih 3 hari belum ada tracking. Semak dalam SPX.</p>
+  <div class="list">${late.slice(0,5).map(o=>`<button class="it" data-open="${esc(o.id)}"><b>${esc((o.cust&&o.cust.name)||fPhone(o.cust&&o.cust.phone))}</b><span class="chip warn">${fDate(o.ts)}</span><span class="t"><span class="mono">${esc(fPhone(o.cust&&o.cust.phone))}</span><span>${esc(itemsTxt(o))}</span></span></button>`).join('')}</div></section>`:''}`}
+/* HQ = HQ retail + HQ's own TikTok/Shopee; Leader = leader retail + named leaders' TikTok/Shopee */
+const split=T=>{const hq=T.people.HQ||{tiktok:0,shopee:0},plat=T.tiktok+T.shopee,hqPlat=hq.tiktok+hq.shopee;return {hq:T.retail+hqPlat,agent:T.agent,leader:T.leader+plat-hqPlat}};
+function todayBoxes(T,lab='hari ni'){const p=split(T);
+ const V=[['HQ',p.hq],['Agent',p.agent],['Leader',p.leader],['Keluar stok',T.keluar]];
+ return `<div class="g3 small">${V.map(([l,v])=>`<div><span class="muted">${l} ${/^\D+$/.test(lab)&&lab.length<10?lab:''}</span><br><b class="mono">${v}</b></div>`).join('')}</div>`}
+function balCards(b,c){const low=c.low||0;return `<div class="bal" style="grid-template-columns:minmax(0,1fr)">${['m'].map(k=>`<div class="${b[k]<=low?'low':''}"><span>${ITEM[k]}${b[k]<=low?' · stok rendah':''}</span><b>${b[k]}</b><span>botol di tangan</span></div>`).join('')}</div>`}
+const itemsTxt=o=>(o.items&&o.items.length?o.items.map(i=>i.qty+' '+(i.k==='h'||/habbat/i.test(i.name||'')?'habbatus':'botol')).join(' + '):qtyOf(o)+' botol');
+
+/* ================= STOK (owner + Aimy) ================= */
+function vStok(owner){
+ const b={m:baki('m')},td=today(),c=cfg();
+ if(RDAY&&RDAY>=td)RDAY=null;
+ const rd=RDAY||td,d1=dayBack(1),d2=dayBack(2),rl=rd===td?'hari ni':rd===d1?'semalam':rd===d2?'kelmarin':fDay(rd);
+ const ents=stokList().filter(e=>e.d===rd&&e.item==='m');
+ const noAccess=role==='staff'&&errs.stok;
+ if(noAccess)return `<section class="card band"><h1>Belum ada akses</h1><p class="muted" style="margin:0">Akaun ini belum dibenarkan menulis rekod stok. Minta owner semak akaun ini dalam Supabase.</p></section>`;
+ const spx=ents.filter(viaSpx),rest=ents.filter(e=>!viaSpx(e));
+ return `${owner?localHint():''}
+ <div class="head"><div><h1>${owner?'Stok':'Kerja Hari Ni'}</h1><p>${fDay(td)}</p></div>${owner?`<button class="btn sm" data-act="staff">Lihat skrin Aimy</button>`:''}</div>
+ ${owner?balCards(b,c):`<section class="card"><h2>Stok</h2>${balCards(b,c)}${todayBoxes(tot(td,'m'))}</section>`}
+ <div class="acts">
+  ${owner?`<button class="act" data-sheet="masuk">${I.masuk}<b>Stok Masuk</b><span>Botol baru siap diisi atau sampai</span></button>`:''}
+  <button class="act" data-sheet="tiktok">${I.tiktok}<b>Jualan TikTok & Shopee</b><span>Jumlah botol keluar setiap leader</span></button>
+  <button class="act" data-sheet="retail">${I.retail}<b>Jualan Retail</b><span>HQ, agent atau leader · pickup atau postage</span></button>
+  <button class="act" data-sheet="pulangan">${I.pulang}<b>Pulangan Stok</b><span>Return, cancel, free, pecah, hilang, ganti, infaq</span></button>
+ </div>
+ <section class="card" id="rekod"><div class="ch"><div><h2>Rekod${rd===td||rd===d1||rd===d2?' '+rl:''}</h2>${rd===td?'':`<span class="muted small">${fDay(rd)}</span>`}</div>${rest.some(e=>delBtn(e))?`<button class="btn sm ${REDIT?'pri':''}" data-act="redit">${REDIT?'Siap':'Betulkan'}</button>`:''}</div>
+  <div class="rdays"><div class="seg rseg">${[[td,'Hari ni'],[d1,'Semalam'],[d2,'Kelmarin']].map(([v,l])=>`<button data-act="rday" data-v="${v}" class="${rd===v?'on':''}" aria-pressed="${rd===v}">${l}</button>`).join('')}</div>
+   <label class="rdate"><span class="muted small">Tarikh lain</span><input type="date" class="i" id="rdayPick" max="${td}" value="${rd}"></label></div>
+  ${(()=>{const D=tot(rd,'m'),n=D.retail+D.agent+D.leader+D.tiktok+D.shopee+D.keluar;return `<div class="tot1"><span>Total Keseluruhan ${rd===td?'Hari Ini':rd===d1?'Semalam':rd===d2?'Kelmarin':fDay(rd)}</span><b>${n} botol</b></div>`})()}
+  ${spx.length?`<div class="hint">Auto dari order SPX ${rl}:${spx.map(e=>(e.t==='spxl'?'Leader ':'Retail ')+N(e.qty)+' '+ITEM[e.item].toLowerCase()).join(' · ')}</div>`:''}
+  ${rest.length?recGroups(rest):`<div class="empty"><b>${rd===td?'Belum ada rekod hari ni':'Tiada rekod '+(rd===d1||rd===d2?rl:'pada tarikh ni')}</b>${rd===td?'Tekan salah satu butang di atas untuk mula.':'Tiada jualan atau stok dicatat pada '+fDay(rd)+'.'}</div>`}
+ </section>
+ ${monthCard(owner)}`}
+let DEL=null,RDAY=null,REDIT=false;
+/* day records grouped by type: one header per group with its total, one short line per record; delete only in Betulkan mode */
+const RG=[['masuk','Stok masuk',''],['retail','HQ','var(--leaf)'],['agent','Agent','var(--gold)'],['leader','Leader','var(--info)'],['tiktok','TikTok',''],['shopee','Shopee',''],['pulangan','Masuk balik','var(--ok)'],['keluar','Keluar stok','var(--bad)'],['reject','Reject (pecah)','var(--bad)'],['batal','Order batal',''],['laras','Laras stok','']];
+function recGroups(L){const key=e=>e.col==='masuk'?'masuk':e.t,known=RG.map(g=>g[0]);
+ const G=[...RG,...[...new Set(L.map(key))].filter(k=>!known.includes(k)).map(k=>[k,TL[k]||k,''])];
+ return `<div class="rgs">${G.map(([k,lab,c])=>{const R=L.filter(e=>key(e)===k);if(!R.length)return'';const sum=R.reduce((s,e)=>s+N(e.qty),0);
+  return `<div class="rg" style="--gc:${c||'var(--line)'}"><div class="rgh"><b>${esc(lab)}</b><span>${k==='laras'&&sum>0?'+':''}${sum} botol</span></div>${R.map(e=>{
+   const who=e.leader||e.nama||'',bits=[e.cara?(e.cara==='pickup'?'Pickup':'Postage'):'',(k==='pulangan'||k==='keluar')&&e.sebab?e.sebab:'',e.note||'',fTime(e.ts)].filter(Boolean);
+   return `<div class="rr"><span class="rw">${who?`<b>${esc(who)}</b>`:''}<small>${esc(bits.join(' · '))}</small></span><span class="rq">${k==='laras'&&N(e.qty)>0?'+':''}${N(e.qty)}</span>${REDIT?`<span class="rd">${delBtn(e)}</span>`:''}</div>`}).join('')}</div>`}).join('')}</div>`}
+const dayBack=n=>{const d=new Date();d.setDate(d.getDate()-n);return dayOf(d.getTime())};
+const delBtn=e=>viaSpx(e)||(e.col==='masuk'&&staffView())?'':DEL===e.id?`<span><button class="btn sm danger" data-del="${esc(e.id)}" data-col="${e.col||'stok'}">Ya, padam</button> <button class="btn sm" data-nodel="1">Tidak</button></span>`:`<button class="btn sm" data-askdel="${esc(e.id)}" style="min-height:28px;padding:2px 9px">Padam</button>`;
+/* monthly summary, bottles only: one card for owner and Aimy */
+let MON=today().slice(0,7);
+const BLF=['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
+function monShift(n){const [y,m]=MON.split('-').map(Number);const d=new Date(y,m-1+n,1);MON=d.getFullYear()+'-'+pad(d.getMonth()+1)}
+/* daily sales chart (owner): bottles out per day, stacked HQ / Agent / Leader */
+let GDAY=null;
+const GC=[['hq','HQ','var(--leaf)'],['agent','Agent','var(--gold)'],['leader','Leader','var(--info)']];
+function salesChart(y,m,cur){const n=new Date(y,m,0).getDate(),upto=cur?+today().slice(8,10):n;
+ const D=[];for(let i=1;i<=n;i++){const p=split(tot(MON+'-'+pad(i),'m'));D.push({...p,t:p.hq+p.agent+p.leader})}
+ const tt=D.reduce((a,d)=>a+d.t,0);
+ if(!tt)return `<div class="gch"><h3>Jualan harian</h3><div class="empty" style="padding:14px"><b>Belum ada jualan bulan ini</b>Graf akan muncul bila Aimy mula key in jualan.</div></div>`;
+ const max=Math.max(...D.map(d=>d.t)),top=D.reduce((b,d,i)=>d.t>D[b].t?i:b,0),avg=Math.round(tt/upto);
+ const sel=GDAY&&GDAY.slice(0,7)===MON?+GDAY.slice(8,10):null,sd=sel?D[sel-1]:null;
+ return `<div class="gch"><div class="ch"><h3>Jualan harian</h3><div class="glg">${GC.map(([,l,c])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')}</div></div>
+ <div class="g3 small"><div><span class="muted">Jumlah bulan ni</span><br><b class="mono">${tt}</b></div><div><span class="muted">Purata sehari</span><br><b class="mono">${avg}</b></div><div><span class="muted">Hari tertinggi</span><br><b class="mono">${D[top].t}</b> <span class="muted">(${top+1}/${m})</span></div></div>
+ <div class="gbars" style="--n:${n}">${D.map((d,i)=>`<button class="gb${sel===i+1?' on':''}${i+1>upto?' fut':''}" data-act="gday" data-day="${MON}-${pad(i+1)}" aria-label="${i+1} ${BLF[m-1]}: ${d.t} botol"><span class="gs" style="height:${max?d.t/max*100:0}%">${GC.map(([k,,c])=>d[k]?`<i style="flex:${d[k]};background:${c}"></i>`:'').reverse().join('')}</span><em>${(i+1)%5===0||i===0?i+1:''}</em></button>`).join('')}</div>
+ <p class="small muted" style="margin:0">${sd?`<b style="color:var(--fg)">${sel} ${BLF[m-1]}: ${sd.t} botol</b> · HQ ${sd.hq} · Agent ${sd.agent} · Leader ${sd.leader}`:'Tekan mana-mana bar untuk lihat jualan hari tu.'}</p></div>`}
+function monthCard(owner){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pad(new Date(y,m,0).getDate()),cur=MON===today().slice(0,7);
+ const T=tot(MON,'m'),B=bakiAt('m',last);
+ const why=list=>list.filter(w=>T.why[w]).map(w=>`${esc(w)} ${T.why[w]}`).join(' · ');
+ const row=(l,v,note)=>`<tr><td>${l}${note?`<br><span class="small muted">${note}</span>`:''}</td><td>${v}</td></tr>`;
+ return `<section class="card band"><div class="ch"><h2>${BLF[m-1]} ${y}</h2><div class="row"><button class="btn sm" data-act="mprev" aria-label="Bulan sebelum">‹</button><button class="btn sm" data-act="mnext" aria-label="Bulan seterusnya" ${cur?'disabled':''}>›</button></div></div>
+ ${owner?salesChart(y,m,cur):''}
+ <div class="tw"><table class="days" style="min-width:0"><thead><tr><th>Minyak (botol)</th><th>Jumlah</th></tr></thead><tbody>
+ ${row('Stok masuk',T.masuk)}
+ ${row('HQ (RM30)',T.retail,`Postage ${T.retailPost} · pickup ${T.retail-T.retailPost}`)}
+ ${row('Agent (RM23)',T.agent,`Postage ${T.agentPost} · pickup ${T.agent-T.agentPost}`)}
+ ${row('Leader (RM18)',T.leader,`Postage ${T.leaderPost} · pickup ${T.leader-T.leaderPost}`)}
+ ${row('TikTok',T.tiktok)}
+ ${row('Shopee',T.shopee)}
+ ${row('Masuk balik',T.pulangan,why(SEBAB_IN))}
+ ${row('Keluar stok',T.keluar,why([...SEBAB_OUT,'Lain-lain']))}
+ ${(()=>{const jl=T.retail+T.agent+T.leader+T.tiktok+T.shopee;return row(`<b>Total Keseluruhan ${cur?'Bulan Ini':BLF[m-1]}</b>`,`<b>${jl+T.keluar}</b>`,`Jualan ${jl} · keluar stok ${T.keluar}`)})()}
+ ${row(`<b>Baki ${cur?'sekarang':'akhir bulan'}</b>`,`<b>${B}</b>`)}
+ </tbody></table></div>
+ ${owner?`<div class="row"><button class="btn sm" data-sheet="laras">${I.laras}Laras baki stok</button><span class="small muted" style="flex:1 1 180px">Guna bila kira stok sebenar di rak.</span></div>`:''}</section>`}
+
+/* ---------- stock sheets ---------- */
+let SH=null;
+const segX=(name,val,opts,lab)=>`<div class="f" style="display:flex;flex-direction:column;gap:5px"><span class="small muted" style="font-weight:600">${lab}</span><div class="seg" role="group" aria-label="${lab}" style="grid-template-columns:repeat(${opts.length},minmax(0,1fr))">${opts.map(([v,l])=>`<button type="button" class="${val===v?'on':''}" data-seg="${name}" data-v="${v}">${l}</button>`).join('')}</div></div>`;
+const segH=(name,val)=>segX(name,val,[['m','Minyak'],['h','Habbatus']],'Produk');
+const stepH=(id,val,lab)=>`<label class="f">${lab}<div class="step-in"><button type="button" data-qd="-1" data-for="${id}" aria-label="Kurang">−</button><input id="${id}" inputmode="numeric" value="${esc(val)}" aria-label="${lab}"><button type="button" data-qd="1" data-for="${id}" aria-label="Tambah">+</button></div></label>`;
+const dateH=v=>`<label class="f">Tarikh<input class="i" type="date" id="sh-d" value="${esc(v||today())}"></label>`;
+function sheetBody(){const s=SH,t=s.t;
+ if(t==='masuk')return `<h2>Stok masuk</h2>${stepH('sh-q',s.q,'Bilangan botol')}${dateH(s.d)}<label class="f">Nota (pilihan)<input class="i" id="sh-note" placeholder="cth: batch isian pagi" value="${esc(s.note||'')}"></label><button class="btn pri wide" data-act="save-masuk">Simpan stok masuk</button>`;
+ if(t==='retail')return `<h2>Jualan retail</h2>
+  ${segX('jenis',s.jenis,[['retail','HQ RM30'],['agent','Agent RM23'],['leader','Leader RM18']],'Jenis')}
+  ${s.jenis==='leader'?`<label class="f">Leader<select class="i" id="sh-leader"><option value="">Pilih leader…</option>${leaderNames().map(n=>`<option ${s.leader===n?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}
+  ${segX('cara',s.cara,[['pickup','Pickup'],['postage','Postage']],'Cara')}
+  ${stepH('sh-q',s.q,'Bilangan botol')}${dateH(s.d)}
+  <button class="btn pri wide" data-act="save-retail">Simpan jualan</button>`;
+ if(t==='pulangan'){const inn=SEBAB_IN.includes(s.sebab);return `<h2>Pulangan stok</h2>
+  <div class="f" style="display:flex;flex-direction:column;gap:5px"><span class="small muted" style="font-weight:600">Sebab</span>
+   <div class="g2">${[...SEBAB_IN,...SEBAB_OUT].map(x=>`<button type="button" class="btn ${s.sebab===x?'pri':''}" data-seg="sebab" data-v="${esc(x)}" style="white-space:normal">${esc(x)}</button>`).join('')}</div></div>
+  <div class="hint ${inn?'ok':'warn'}">${inn?'Botol ini masuk balik ke stok (+)':'Botol ini keluar dari stok (−)'}</div>
+  ${stepH('sh-q',s.q,'Bilangan botol')}
+  <label class="f">Nota / no order (pilihan)<input class="i" id="sh-note" value="${esc(s.note||'')}"></label>${dateH(s.d)}<button class="btn pri wide" data-act="save-pulangan">Simpan</button>`}
+ if(t==='laras'){const b={m:baki('m')};return `<h2>Laras baki stok</h2><p class="small muted" style="margin:0">Masukkan bilangan sebenar yang dikira di rak. Sistem rekod beza dengan baki sekarang.</p>
+  <label class="f">Minyak sebenar (sistem: ${b.m})<input class="i big" id="sh-m" inputmode="numeric" value="${esc(s.m??'')}"></label>
+  <label class="f">Nota<input class="i" id="sh-note" placeholder="cth: kira stok hujung bulan" value="${esc(s.note||'')}"></label><button class="btn pri wide" data-act="save-laras">Simpan laras</button>`}
+ if(t==='tiktok'){const L=tkNames(),d=s.d||today(),V=s.L||{};
+  const done={};stokList().filter(e=>e.t===s.plat&&e.d===d).forEach(e=>done[e.leader]=(done[e.leader]||0)+N(e.qty));
+  const T=L.reduce((a,_,i)=>a+botol(V[i]),0);
+  return `<h2>Jualan TikTok & Shopee</h2><p class="small muted" style="margin:0">Taip jumlah botol keluar untuk setiap leader. Biar kosong kalau tiada.</p>
+  ${segX('plat',s.plat,[['tiktok','TikTok'],['shopee','Shopee']],'Platform')}
+  <div class="list">${L.map((n,i)=>`<div class="it" style="grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center"><b>${esc(n)}${i===0?`<br><span class="small muted" style="font-weight:500">${s.plat==='shopee'?'Shopee':'TikTok'} sendiri</span>`:''}${done[n]?`<br><span class="chip warn" style="margin-top:3px">Dah ada ${done[n]} botol</span>`:''}</b>
+   <input class="i big" id="sh-L${i}" inputmode="numeric" placeholder="0" value="${esc(V[i]||'')}" aria-label="Jumlah botol ${esc(n)}" autocomplete="off"></div>`).join('')}</div>
+  <div class="hint ok">Jumlah: <b id="sh-tot">${T} botol</b></div>
+  ${dateH(s.d)}<button class="btn pri wide" data-act="save-tiktok">Simpan jualan ${s.plat==='shopee'?'Shopee':'TikTok'}</button>`}
+ return ''}
+function openSheet(t){SH={t,item:'m',q:1,d:today(),jenis:'retail',cara:'postage',plat:'tiktok',sebab:'Return',L:{}};renderModal()}
+let M=null; // order edit sheet (owner)
+function renderModal(){const el=$('#modal');
+ if(SH){el.innerHTML=`<div class="ov" data-close="1"><div class="sheet" role="dialog" aria-modal="true"><div class="ch"><span class="small muted">${fDay(today())}</span><button class="btn sm" data-act="close">Tutup</button></div>${sheetBody()}</div></div>`;return}
+ if(M){el.innerHTML=orderSheet();return}
+ if(!el.dataset.keep)el.innerHTML=''}
+function readSheet(){const g=id=>{const e=$('#'+id);return e?e.value:undefined};const s=SH;if(!s)return;
+ ['q'].forEach(k=>{const v=g('sh-'+k);if(v!==undefined)s[k]=v});
+ const d=g('sh-d');if(d)s.d=d;['note','m','leader'].forEach(k=>{const v=g('sh-'+k);if(v!==undefined)s[k]=v});
+ if(s.t==='tiktok'){s.L=s.L||{};tkNames().forEach((_,i)=>{const v=g('sh-L'+i);if(v!==undefined)s.L[i]=v})}}
+let busy=false;
+async function saveSheet(kind){if(busy)return;readSheet();const s=SH;const d=s.d||today();
+ try{busy=true;
+  if(kind==='masuk'){const q=qn(s.q);if(!q)return toast('Masukkan bilangan botol.');await addStok({t:'masuk',item:'m',qty:q,d,note:(s.note||'').trim()});toast(`+${q} botol disimpan`)}
+  if(kind==='retail'){const q=qn(s.q);if(!q)return toast('Masukkan bilangan botol.');const jt=['retail','agent','leader'].includes(s.jenis)?s.jenis:'retail',ld=jt==='leader';if(ld&&!s.leader)return toast('Pilih nama leader dahulu.');await addStok({t:jt,item:'m',qty:q,d,cara:s.cara,...(ld?{leader:s.leader}:{})});toast(`${TL[jt]} ${s.cara==='pickup'?'pickup':'postage'}: ${q} botol disimpan`)}
+  if(kind==='pulangan'){const q=qn(s.q);if(!q)return toast('Masukkan bilangan botol.');const inn=SEBAB_IN.includes(s.sebab);
+   await addStok({t:inn?'pulangan':'keluar',item:'m',qty:q,d,sebab:s.sebab,note:(s.note||'').trim()});toast(`${s.sebab}: ${inn?'+':'−'}${q} botol disimpan`)}
+  if(kind==='tiktok'){const L=tkNames(),R=L.map((n,i)=>[n,botol((s.L||{})[i])]).filter(x=>x[1]>0);if(!R.length)return toast('Isi jumlah botol untuk sekurang-kurangnya satu leader.');
+   const pl=s.plat==='shopee'?'shopee':'tiktok';for(const [n,q] of R)await addStok({t:pl,item:'m',qty:q,leader:n,d});toast(`${TL[pl]} ${R.reduce((a,x)=>a+x[1],0)} botol disimpan`)}
+  if(kind==='laras'){let n=0;for(const k of ['m']){const v=s[k];if(v===undefined||String(v).trim()==='')continue;const diff=Math.round(N(v))-baki(k);if(diff){await addStok({t:'laras',item:k,qty:diff,d,note:(s.note||'').trim()});n++}}toast(n?'Baki stok dilaraskan':'Tiada perubahan')}
+  SH=null;renderModal();paint()}
+ catch(e){fail(e)}finally{busy=false}}
+
+/* ================= TRACKING (owner) ================= */
+const SL={packing:'Belum tracking',pending:'Belum tracking',paid:'Belum tracking',shipped:'Dipos',delivered:'Diterima',cancelled:'Batal'};
+const stTone=s=>s==='delivered'?'ok':s==='shipped'?'info':s==='cancelled'?'':'warn';
+let Q='',FL='all';
+function vTracking(){
+ const all=orders(),q=Q.trim().toUpperCase(),qd=q.replace(/\D/g,'');
+ const cnt={no:all.filter(o=>!o.tracking&&o.status!=='cancelled').length};
+ const list=all.filter(o=>{if(FL==='no'&&(o.tracking||o.status==='cancelled'))return false;if(FL==='shipped'&&o.status!=='shipped')return false;if(FL==='delivered'&&o.status!=='delivered')return false;
+  if(!q)return true;return((o.cust&&o.cust.name)||'').toUpperCase().includes(q)||String(o.tracking||'').includes(q)||String(o.no||'').toUpperCase().includes(q)||(qd.length>=4&&normPhone(o.cust&&o.cust.phone).includes(qd))});
+ return `${localHint()}<div class="head"><div><h1>Tracking</h1><p>${all.length} order dalam sistem</p></div></div>
+ ${impCard()}${syncCard()}
+ <section class="card"><div class="ch"><h2>Semua order</h2></div>
+  <input class="i" id="q" placeholder="Cari no telefon, nama atau tracking" value="${esc(Q)}">
+  <div class="filters">${[['all','Semua'],['no','Belum tracking'+(cnt.no?' ('+cnt.no+')':'')],['shipped','Dipos'],['delivered','Diterima']].map(([k,l])=>`<button class="btn sm ${FL===k?'pri':''}" data-fl="${k}">${l}</button>`).join('')}</div>
+  ${list.length?`<div class="list">${list.slice(0,200).map(o=>`<button class="it" data-open="${esc(o.id)}"><b>${esc((o.cust&&o.cust.name)||fPhone(o.cust&&o.cust.phone))}</b><span class="chip ${stTone(o.status)}">${SL[o.status]||o.status}</span>
+   <span class="t"><span class="mono">${esc(fPhone(o.cust&&o.cust.phone))}</span>${o.tracking?`<span class="mono">${esc(o.tracking)}</span>`:''}<span>${esc(itemsTxt(o))}</span><span>${fDate(o.ts)}</span></span></button>`).join('')}</div>${list.length>200?`<p class="small muted" style="margin:0">Papar 200 terbaru. Guna carian untuk yang lain.</p>`:''}`
+  :`<div class="empty"><b>${all.length?'Tiada padanan':'Belum ada order'}</b>${all.length?'Cuba carian lain.':'Order dari tab Order dan import SPX akan muncul di sini.'}</div>`}
+  <details class="more"><summary>Tambah satu tracking secara manual (imbas barcode)</summary>${quickForm()}</details>
+ </section>`}
+
+/* quick add (scan) */
+let F={phone:'',name:'',qty:1,trk:''},MSG='',SCANNING=false;
+function quickForm(){return `<form id="addf" class="stack" autocomplete="off" style="margin-top:12px">
+ <div class="g2"><label class="f">No telefon customer<input class="i big" id="f-phone" inputmode="tel" placeholder="012-345 6789" value="${esc(F.phone)}"></label><label class="f">Botol<input class="i big" id="f-qty" inputmode="numeric" value="${esc(F.qty)}"></label></div>
+ <label class="f">Nama (pilihan)<input class="i" id="f-name" value="${esc(F.name)}"></label>
+ <label class="f">No tracking SPX<div class="trkrow"><input class="i big" id="f-trk" placeholder="MY0…" value="${esc(F.trk)}" autocapitalize="characters"><label class="btn cam">${I.cam}${SCANNING?'…':'Imbas'}<input type="file" id="f-cam" accept="image/*" capture="environment"></label></div></label>
+ ${MSG}<button class="btn pri wide" type="submit">Simpan tracking</button></form>`}
+const usedNo=new Set();
+function genNo(){const c=cfg(),d=new Date();const pre=(c.prefix||'WME').replace(/[^A-Za-z0-9]/g,'').toUpperCase()+String(d.getFullYear()).slice(2)+pad(d.getMonth()+1)+pad(d.getDate());let n=1;while(S.orders[pre+'-'+pad3(n)]||usedNo.has(pre+'-'+pad3(n)))n++;const no=pre+'-'+pad3(n);usedNo.add(no);return no}
+async function saveQuick(){if(busy)return;const ph=normPhone(F.phone),t=cleanTrk(F.trk),q=Math.max(0,Math.round(N(F.qty)));
+ if(ph.length<10||ph.length>11||t.length<6){MSG=`<div class="hint warn">Isi no telefon yang sah dan no tracking dahulu.</div>`;paint();return}
+ if(orders().some(o=>o.tracking===t)&&!F.dupOk){F.dupOk=true;MSG=`<div class="hint warn">Tracking ini sudah ada. Tekan Simpan sekali lagi kalau memang betul.</div>`;paint();return}
+ busy=true;const ts=Date.now(),no=genNo();
+ try{await setDoc('orders',no,{no,ts,src:'scan',cust:{name:F.name.trim(),phone:ph},qty:q,items:[{k:'m',name:cfg().items.m.name,qty:q}],status:'shipped',courier:'SPX Express',tracking:t,shippedAt:ts,hist:[{s:'shipped',ts}],updated:ts});
+  F={phone:'',name:'',qty:1,trk:''};MSG='';toast('Disimpan · '+t);paint()}catch(e){fail(e)}finally{busy=false}}
+let zx=null;
+function loadZX(){return zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>ok(window.ZXing);s.onerror=()=>{zx=null;no(new Error('lib'))};document.head.appendChild(s)}))}
+async function shrink(file,max){const url=URL.createObjectURL(file);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}finally{URL.revokeObjectURL(url)}}
+const pickTrk=vals=>{const v=vals.map(cleanTrk).filter(Boolean);return v.find(x=>/^MY[A-Z0-9]{8,}$/.test(x))||v.find(x=>/\d/.test(x)&&x.length>=8&&x.length<=30)||''};
+async function scan(file){SCANNING=true;paint();let got='';
+ try{const cv=await shrink(file,1600);
+  if('BarcodeDetector' in window){try{const r=await new BarcodeDetector().detect(cv);got=pickTrk(r.map(x=>x.rawValue))}catch(e){}}
+  if(!got){const Z=await loadZX();const rd=new Z.BrowserMultiFormatReader();for(const sz of [1600,1000]){try{const c=sz===1600?cv:await shrink(file,sz);const res=await rd.decodeFromImageUrl(c.toDataURL('image/jpeg',.9));got=pickTrk([res.getText()]);if(got)break}catch(e){}}}}catch(e){console.error(e)}
+ SCANNING=false;if(got){F.trk=got;MSG=`<div class="hint ok">Barcode dibaca: <span class="mono">${esc(got)}</span>. Semak dengan waybill.</div>`}else MSG=`<div class="hint warn">Barcode tak dapat dibaca. Ambil gambar lebih dekat dan terang.</div>`;paint()}
+
+/* import SPX export */
+let IMP=null,xl=null;
+function loadXLSX(){return xl||(xl=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{xl=null;no(new Error('lib'))};document.head.appendChild(s)}))}
+const parseT=s=>{const m=String(s||'').match(/(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{1,2}):(\d{2}))?/);return m?new Date(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)).getTime():0};
+function spxStatus(s){s=String(s||'').toLowerCase();if(/deliver/.test(s)&&!/fail|undeliver/.test(s))return'delivered';if(/cancel/.test(s))return'cancelled';return'shipped'}
+function parseItems(list,name,n){const out=[];String(list||'').split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(l=>{const p=l.split(',');if(p.length>=4){const q=parseInt(p[p.length-1],10);if(q>0){const nm=p.slice(0,-3).join(',').trim();out.push({k:/habbat/i.test(nm)?'h':'m',name:nm,qty:q})}}});
+ return out.length?out:[{k:'m',name:String(name||'Item').trim()||'Item',qty:Math.max(1,parseInt(n,10)||1)}]}
+async function readSpx(file){IMP={busy:'Membaca fail…'};paint();
+ try{const X=await loadXLSX();const wb=X.read(await file.arrayBuffer(),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
+  const aoa=X.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
+  const hi=aoa.findIndex((r,i)=>i<10&&r.some(c=>String(c).trim()==='Tracking No.'));if(hi<0)throw new Error('nohead');
+  const H=aoa[hi].map(c=>String(c).trim()),col=n=>H.indexOf(n);
+  const c={t:col('Tracking No.'),st:col('Tracking Status'),ct:col('Create Time'),dt:col('Delivered Time'),nm:col('Recipient Name'),ph:col('Recipient Phone Number'),it:col('Item List'),ip:col('Item in Parcel'),n:col('No. of item in Parcel')};
+  if(c.t<0||c.ph<0)throw new Error('nohead');
+  const all=orders(),byTrk={};all.forEach(o=>{if(o.tracking)byTrk[o.tracking]=o});
+  const waiting=all.filter(o=>!o.tracking&&o.status!=='cancelled'),claimed=new Set();
+  const rows=[],seen=new Set();let bad=0;
+  for(const r of aoa.slice(hi+1)){const t=cleanTrk(r[c.t]);if(!t)continue;const ph=normPhone(r[c.ph]);
+   if(ph.length<9||ph.length>11||seen.has(t)){bad++;continue}seen.add(t);
+   const items=parseItems(r[c.it],r[c.ip],r[c.n]),st=spxStatus(r[c.st]),ts=parseT(r[c.ct])||Date.now(),ex=byTrk[t];
+   let kind,id=ex&&ex.id;
+   if(ex)kind=(st!=='shipped'&&ex.status!==st)?'upd':'same';
+   else{const w=waiting.filter(o=>!claimed.has(o.id)&&normPhone(o.cust&&o.cust.phone)===ph&&Math.abs(ts-o.ts)<10*864e5).sort((a,b)=>Math.abs(ts-a.ts)-Math.abs(ts-b.ts))[0];
+    if(w){kind='link';id=w.id;claimed.add(w.id)}else kind='new'}
+   rows.push({t,ph,name:String(r[c.nm]||'').trim(),items,qty:items.reduce((a,i)=>a+i.qty,0),st,ts,dts:parseT(r[c.dt]),kind,id})}
+  IMP={rows,bad,file:file.name}}
+ catch(e){console.error(e);IMP={err:e&&e.message==='nohead'?'Fail ini bukan export order SPX. Kolum "Tracking No." tak dijumpai.':'Fail tak dapat dibaca. Export semula dari web SPX dan cuba lagi.'}}
+ paint()}
+function impCard(){
+ if(!IMP)return `<section class="card band"><div class="ch"><h2>Import tracking dari SPX</h2></div>
+  <ol class="how"><li>Web SPX: senarai order, tekan <b>Export</b>.</li><li>Pilih fail .xlsx tu di sini.</li><li>Semak, tekan <b>Simpan</b>.</li></ol>
+  <div class="row"><label class="btn pri cam">Pilih fail export SPX<input type="file" id="spxFile" accept=".xlsx,.xls"></label></div></section>`;
+ if(IMP.busy)return `<section class="card"><div class="hint">${esc(IMP.busy)}</div></section>`;
+ if(IMP.err)return `<section class="card"><div class="hint warn">${esc(IMP.err)}</div><div class="row"><button class="btn" data-act="impcancel">Tutup</button></div></section>`;
+ const R=IMP.rows,n=k=>R.filter(r=>r.kind===k).length,todo=R.length-n('same');
+ const lab={new:['Baru',''],link:['Tracking dipadankan','info'],upd:['Status dikemas kini','ok']};
+ const show=R.filter(r=>r.kind!=='same').slice(0,8);
+ return `<section class="card band"><div class="ch"><h2>Import dari SPX</h2><span class="small muted">${esc(IMP.file)}</span></div>
+  <div class="row"><span class="chip info">${n('link')} dipadankan dengan order</span><span class="chip">${n('new')} baru</span><span class="chip ok">${n('upd')} status dikemas kini</span><span class="chip">${n('same')} dah ada</span>${IMP.bad?`<span class="chip warn">${IMP.bad} dilangkau</span>`:''}</div>
+  ${show.length?`<div class="list">${show.map(r=>`<div class="it"><b>${esc(r.name||fPhone(r.ph))}</b><span class="chip ${lab[r.kind][1]}">${r.kind==='upd'?SL[r.st]:lab[r.kind][0]}</span><span class="t"><span class="mono">${esc(fPhone(r.ph))}</span><span class="mono">${esc(r.t)}</span><span>${esc(itemsTxt(r))}</span></span></div>`).join('')}</div>${todo>show.length?`<p class="small muted" style="margin:0">+ ${todo-show.length} lagi</p>`:''}`:`<div class="hint ok">Semua tracking dalam fail ni dah ada dan terkini.</div>`}
+  <div class="row">${todo?`<button class="btn pri" data-act="impsave">Simpan ${todo} rekod</button>`:''}<button class="btn" data-act="impcancel">${todo?'Batal':'Tutup'}</button></div></section>`}
+async function impSave(){if(!IMP||!IMP.rows)return;const list=IMP.rows.filter(r=>r.kind!=='same');IMP={busy:`Menyimpan 0/${list.length}…`};paint();
+ const bad=await pool(list,async r=>{const now=Date.now(),o=r.id?S.orders[r.id]||{}:{};
+  if(r.kind==='new'){const no=genNo();const hist=[{s:'shipped',ts:r.ts}];if(r.st!=='shipped')hist.push({s:r.st,ts:r.dts||now});
+   await setDoc('orders',no,{no,ts:r.ts,src:'spx',cust:{name:r.name,phone:r.ph},qty:r.qty,items:r.items,status:r.st,courier:'SPX Express',tracking:r.t,shippedAt:r.ts,hist,updated:now})}
+  else if(r.kind==='link'){const hist=[...(o.hist||[]),{s:'shipped',ts:r.ts}];if(r.st!=='shipped')hist.push({s:r.st,ts:r.dts||now});
+   await upd('orders',r.id,{tracking:r.t,status:r.st,courier:'SPX Express',shippedAt:r.ts,hist:hist.slice(-30),updated:now});if(r.st==='cancelled')await returnStock(o)}
+  else{await upd('orders',r.id,{status:r.st,updated:now,hist:[...(o.hist||[]),{s:r.st,ts:r.dts||now}].slice(-30)});if(r.st==='cancelled'&&o.src==='wa')await returnStock(o)}
+ },8,d=>{if(d%10===0){IMP.busy=`Menyimpan ${d}/${list.length}…`;paint()}});
+ IMP=null;toast(bad?`${list.length-bad} disimpan, ${bad} gagal. Import fail sama sekali lagi.`:`${list.length} rekod dari SPX disimpan`);paint()}
+/* stock is counted by staff in the Stok screen, so cancelling an order no longer touches stock */
+async function returnStock(){}
+
+/* order edit sheet */
+function orderSheet(){const o=S.orders[M.id];if(!o){M=null;return''}
+ const E=M.e||(M.e={phone:(o.cust&&o.cust.phone)||'',name:(o.cust&&o.cust.name)||'',trk:o.tracking||''});
+ return `<div class="ov" data-close="1"><div class="sheet" role="dialog" aria-modal="true" aria-label="Order"><div class="ch"><div><h2>${esc(o.cust&&o.cust.name||'Order')}</h2><span class="small muted mono">${esc(o.no||M.id)} · ${fDate(o.ts)}</span></div><button class="btn sm" data-act="close">Tutup</button></div>
+ <div class="row"><span class="chip ${stTone(o.status)}">${SL[o.status]||o.status}</span><span class="chip">${esc(itemsTxt(o))}</span>${o.src?`<span class="chip">${{wa:'Dari WhatsApp',spx:'Dari import SPX',scan:'Imbas manual',lama:'Data lama'}[o.src]||o.src}</span>`:''}</div>
+ <div class="g2"><label class="f">No telefon<input class="i big" data-e="phone" inputmode="tel" value="${esc(E.phone)}"></label><label class="f">Nama<input class="i" data-e="name" value="${esc(E.name)}"></label></div>
+ <label class="f">No tracking SPX<input class="i big" data-e="trk" value="${esc(E.trk)}"></label>
+ ${o.cust&&o.cust.addr?`<p class="small muted" style="margin:0">Alamat: ${esc(o.cust.addr)}</p>`:''}
+ <button class="btn pri wide" data-act="saveedit">Simpan</button>
+ <div class="row">${o.status==='shipped'?`<button class="btn sm" data-act="delivered">Tanda diterima</button>`:''}${o.status!=='cancelled'?(M.cx?`<span class="small">Batalkan order? Stok dikembalikan.</span><button class="btn sm danger" data-act="cancel">Ya, batal</button><button class="btn sm" data-act="nocx">Tidak</button>`:`<button class="btn sm" data-act="askcx">Batal order</button>`):''}
+ <span style="flex:1"></span>${M.del?`<span class="small">Padam rekod?</span><button class="btn sm danger" data-act="delorder">Ya, padam</button><button class="btn sm" data-act="nodelo">Tidak</button>`:`<button class="btn sm danger" data-act="askdelo">Padam</button>`}</div></div></div>`}
+async function saveEdit(){const o=S.orders[M.id],E=M.e,ph=normPhone(E.phone),t=cleanTrk(E.trk),ts=Date.now();if(ph.length<10)return toast('No telefon tak sah');
+ const d={cust:{...(o.cust||{}),phone:ph,name:E.name.trim()},tracking:t,updated:ts};
+ if(t&&!o.tracking){d.status='shipped';d.shippedAt=ts;d.hist=[...(o.hist||[]),{s:'shipped',ts}].slice(-30)}
+ try{await upd('orders',M.id,d);M=null;toast('Disimpan');paint()}catch(e){fail(e)}}
+async function setStatus(s){const o=S.orders[M.id],ts=Date.now();try{await upd('orders',M.id,{status:s,updated:ts,hist:[...(o.hist||[]),{s,ts}].slice(-30)});if(s==='cancelled')await returnStock({...o,id:M.id});M=null;toast(s==='delivered'?'Ditanda diterima':'Order dibatalkan');paint()}catch(e){fail(e)}}
+
+/* customer portal code (same format the existing Semak Tracking portal reads) */
+let PCODE='',PN=0,codeT=0,LOGO='';
+const last9=p=>normPhone(p).slice(-9);
+async function sha16(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,16)}
+function mask(n){return String(n||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map((w,i)=>i===0?w.slice(0,Math.min(3,w.length))+'*'.repeat(Math.max(2,w.length-3)):w[0]+'.').join(' ')}
+async function logoData(){const id=cfg().logoData;if(!id)return'';try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=id});const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,96,96);const s=Math.min(im.naturalWidth,im.naturalHeight);x.drawImage(im,(im.naturalWidth-s)/2,(im.naturalHeight-s)/2,s,s,0,0,96,96);return c.toDataURL('image/jpeg',.88)}catch(e){return''}}
+async function buildCode(){const c=cfg();if(!LOGO)LOGO=await logoData();const salt=Math.random().toString(36).slice(2,10);const rows={};let n=0;const cut=Date.now()-180*864e5;
+ for(const o of orders()){if(o.status==='cancelled'||o.ts<cut||!o.cust)continue;const k=await sha16(salt+last9(o.cust.phone));(rows[k]||(rows[k]=[])).push({o:o.no,n:mask(o.cust.name),d:o.ts,s:o.status==='pending'||o.status==='paid'?'packing':o.status,c:o.courier||'',t:cleanTrk(o.tracking),i:qtyOf(o),h:(o.hist||[]).map(h=>[h.s,h.ts])});n++}
+ PCODE='WMETRK1:'+btoa(unescape(encodeURIComponent(JSON.stringify({v:1,biz:{name:c.bizName,wa:c.bizPhone?waNum(c.bizPhone):'',logo:LOGO},upd:Date.now(),salt,rows}))));PN=n}
+function refreshCode(){clearTimeout(codeT);codeT=setTimeout(()=>buildCode().catch(console.error),400)}
+function pendingSync(){const g=N(cfg().portalAt);return orders().filter(o=>N(o.updated||o.ts)>g).length}
+function syncCard(){const p=pendingSync(),c=cfg();
+ return `<section class="card"><div class="ch"><h2>${p?p+' perubahan belum dihantar ke portal':'Portal customer dah terkini'}</h2><span class="chip ${p?'warn':'ok'}">${p?'Belum':'Siap'}</span></div>
+ ${p?`<ol class="how"><li>Tekan <b>Salin kod portal</b>.</li><li>Buka portal, tekan <b>Kemas kini data</b>.</li><li>Tampal kod, tekan <b>Terbitkan kemas kini</b>.</li></ol>
+ <div class="row"><button class="btn pri" data-act="copycode">${I.copy}Salin kod portal</button>${c.portalUrl?`<a class="btn" href="${esc(c.portalUrl)}" target="_blank" rel="noopener">Buka portal</a>`:`<a class="btn" href="#tetapan">Letak link portal</a>`}</div>`:''}</section>`}
+async function copyCode(){if(!PCODE)await buildCode();const ok=await copy(PCODE,'Kod disalin ('+PN+' order). Tampal di portal.');if(!ok)return;try{await setCfg({portalAt:Date.now()})}catch(e){fail(e)}}
+
+/* ================= TETAPAN (owner) ================= */
+let CF=null,LOGO_UP=false,RST=null;
+function vTetapan(){if(!CF){const c=cfg();CF={bizName:c.bizName,bizPhone:c.bizPhone,portalUrl:c.portalUrl,prefix:c.prefix,low:c.low,phoneFmt:c.phoneFmt,mN:c.items.m.name,mP:c.items.m.price,mW:c.items.m.weight,hN:c.items.h.name,hP:c.items.h.price,hW:c.items.h.weight,tk:leaderNames().join('\n')}}
+ const f=(k,l,a='')=>`<label class="f">${l}<input class="i" data-c="${k}" value="${esc(CF[k])}" ${a}></label>`,c=cfg(),old=oldInfo();
+ return `${localHint()}<div class="head"><div><h1>Tetapan</h1><p>Hanya owner nampak menu ini.</p></div></div>
+ <section class="card band"><h2>Perniagaan</h2>${f('bizName','Nama perniagaan')}<div class="g2">${f('bizPhone','No WhatsApp kedai','inputmode="tel"')}${f('prefix','Awalan no order','maxlength="5"')}</div>${f('portalUrl','Link portal Semak Tracking','placeholder="https://claude.ai/artifact/…"')}
+  <div class="row"><span style="width:56px;height:56px;border-radius:12px;overflow:hidden;background:var(--surface-2);display:grid;place-items:center">${c.logoData?`<img src="${esc(c.logoData)}" alt="Logo" style="width:100%;height:100%;object-fit:cover">`:'<span class="small muted">Logo</span>'}</span>${assets?`<label class="btn sm cam">${LOGO_UP?'Memuat naik…':c.logoData?'Tukar logo':'Muat naik logo'}<input type="file" id="logoFile" accept="image/*"></label>`:''}<span class="small muted" style="flex:1 1 160px">Logo dipapar di portal customer.</span></div></section>
+ <section class="card"><h2>Produk (ikut Item List SPX)</h2>
+  <div class="g3">${f('mN','Produk 1')}${f('mP','Harga (RM)','inputmode="decimal"')}${f('mW','Berat (kg)','inputmode="decimal"')}</div>
+  <div class="g3">${f('hN','Produk 2')}${f('hP','Harga (RM)','inputmode="decimal"')}${f('hW','Berat (kg)','inputmode="decimal"')}</div>
+  <label class="f">Nama leader TikTok (satu nama satu baris)<textarea class="i" data-c="tk" rows="7">${esc(CF.tk)}</textarea></label>
+  <p class="small muted" style="margin:0">Nama ini muncul dalam borang Jualan TikTok untuk Aimy.</p>
+  <div class="g2"><label class="f">Format telefon dalam Excel SPX<select class="i" data-c="phoneFmt">${[['bare','123456789 (berjaya di SPX)'],['0','0123456789'],['60','60123456789']].map(([v,l])=>`<option value="${v}" ${CF.phoneFmt===v?'selected':''}>${l}</option>`).join('')}</select></label>${f('low','Amaran stok rendah (botol)','inputmode="numeric"')}</div>
+  <button class="btn pri wide" data-act="savecfg">Simpan tetapan</button></section>
+ <section class="card"><h2>Team</h2><ol class="how"><li>Setiap staf ada login sendiri (email + password). Akaun baru dibuat oleh owner dalam Supabase: Authentication → Users, kemudian diberi role <b>staff</b>.</li><li>Untuk tutup akses staf yang berhenti, padam akaun dia dalam Supabase.</li><li>Aimy cuma nampak skrin Stok. Data customer, order dan tetapan dikunci untuk owner.</li></ol>
+  <div class="row"><button class="btn" data-act="staff">Lihat skrin Aimy</button><button class="btn ghost" data-act="logout">Log keluar</button></div></section>
+ <section class="card"><h2>Backup & pindah data</h2>
+  <p class="small muted" style="margin:0">Simpan backup sekurang-kurangnya seminggu sekali, dan cuba pulihkan sekali-sekala untuk pastikan backup tu boleh digunakan.</p>
+  <div class="row"><button class="btn" data-act="backup">Muat turun backup (.json)</button><label class="btn cam">Pulihkan / import fail .json<input type="file" id="rstFile" accept=".json,application/json"></label></div>
+  ${RST?rstCard():''}
+  ${old?oldCard(old,c):''}</section>`}
+async function saveCfg(){const c=CF,n=v=>N(v);try{await setCfg({bizName:c.bizName.trim()||DEF.bizName,bizPhone:c.bizPhone.trim(),portalUrl:c.portalUrl.trim(),prefix:(c.prefix||'WME').replace(/[^A-Za-z0-9]/g,'').toUpperCase()||'WME',low:Math.max(0,Math.round(n(c.low))),phoneFmt:c.phoneFmt,
+  items:{m:{name:c.mN.trim()||DEF.items.m.name,price:n(c.mP),weight:n(c.mW)||DEF.items.m.weight},h:{name:c.hN.trim()||DEF.items.h.name,price:n(c.hP),weight:n(c.hW)||DEF.items.h.weight}}});
+  const names=[...new Set(String(c.tk||'').split('\n').map(x=>x.trim()).filter(Boolean))];if(names.join('|')!==leaderNames().join('|'))await setDoc('stok','cfg-leaders',{t:'cfg',names:names.length?names:DEF_LEADERS,ts:Date.now()});CF=null;LOGO='';toast('Tetapan disimpan');paint()}catch(e){fail(e)}}
+
+/* backup / restore / Tracking Hub import */
+async function getDl(){return{save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}}
+async function saveFile(filename,data,okMsg){const d=await getDl();if(!d){toast('Muat turun tak tersedia di sini.');return false}
+ try{await d.save({filename,data});toast(okMsg);return true}catch(e){toast(e&&e.code==='declined'?'Muat turun dibatalkan.':e&&e.code==='rate_limited'?'Tunggu sekejap, kemudian cuba lagi.':'Tak dapat simpan fail.');return false}}
+const stamp=()=>{const d=new Date();return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())};
+async function backup(){const data=JSON.stringify({v:1,app:'wme-operasi',at:Date.now(),orders:S.orders,stok:S.stok,masuk:S.masuk,config:S.config.main||{}});await saveFile(`wme-operasi-backup_${stamp()}.json`,new Blob([data]),'Backup disimpan')}
+async function readRestore(file){try{const j=JSON.parse(await file.text());const o=j.orders&&typeof j.orders==='object'?j.orders:{},s=j.stok&&typeof j.stok==='object'?j.stok:{};
+  const mz=j.masuk&&typeof j.masuk==='object'?j.masuk:{};
+  const nO=Object.keys(o).filter(k=>!S.orders[k]).length,nS=Object.keys(s).filter(k=>!S.stok[k]).length+Object.keys(mz).filter(k=>!S.masuk[k]).length;
+  RST={j,file:file.name,from:j.app||'?',nO,nS,tO:Object.keys(o).length,tS:Object.keys(s).length+Object.keys(mz).length}}catch(e){RST={err:'Fail ini bukan backup yang sah.'}}paint()}
+function rstCard(){if(RST.busy)return `<div class="hint">${esc(RST.busy)}</div>`;if(RST.err)return `<div class="hint warn">${esc(RST.err)} <button class="btn sm" data-act="rstcancel">Tutup</button></div>`;
+ return `<div class="hint ${RST.nO+RST.nS?'':'ok'}">${esc(RST.file)} (${RST.from==='tracking-hub'?'Tracking Hub':RST.from==='wme-operasi'?'backup WME Operasi':'fail lain'}): ${RST.tO} order, ${RST.tS} rekod stok. <b>${RST.nO} order dan ${RST.nS} rekod stok belum ada</b> dan akan ditambah. Rekod sedia ada tak diubah.</div>
+ <div class="row">${RST.nO+RST.nS?`<button class="btn pri" data-act="rstgo">Tambah ${RST.nO+RST.nS} rekod</button>`:''}<button class="btn" data-act="rstcancel">${RST.nO+RST.nS?'Batal':'Tutup'}</button></div>`}
+async function doRestore(){const j=RST.j,o=j.orders||{},s=j.stok||{};const jobs=[...Object.keys(o).filter(k=>!S.orders[k]).map(k=>['orders',k,o[k]]),...Object.keys(s).filter(k=>!S.stok[k]).map(k=>['stok',k,s[k]]),...Object.keys(j.masuk||{}).filter(k=>!S.masuk[k]).map(k=>['masuk',k,j.masuk[k]])];
+ RST={busy:`Menambah 0/${jobs.length}…`};paint();
+ const bad=await pool(jobs,([col,k,d])=>setDoc(col,k,d),8,n=>{if(n%20===0){RST.busy=`Menambah ${n}/${jobs.length}…`;paint()}});
+ if(j.app==='wme-operasi'&&j.config&&!S.config.main){const c={...j.config};delete c.logo;try{await setCfg(c)}catch(e){}}
+ if(j.app==='tracking-hub'&&j.config){const c=j.config,cur=cfg(),p={};if(!cur.portalUrl&&c.portalUrl)p.portalUrl=c.portalUrl;if(!cur.bizPhone&&c.bizPhone)p.bizPhone=c.bizPhone;if(Object.keys(p).length)try{await setCfg(p)}catch(e){}}
+ RST=null;toast(bad?`${jobs.length-bad} ditambah, ${bad} gagal. Cuba sekali lagi.`:`${jobs.length} rekod ditambah`);paint()}
+
+/* old Order Hub data in this browser (same page address, so same storage) */
+const OLDKEY='wme-order-hub-proto-v6';
+let OLD;
+function oldInfo(){if(OLD!==undefined)return OLD;OLD=null;try{const s=JSON.parse(localStorage.getItem(OLDKEY)||'null');if(s&&Array.isArray(s.orders)){const demo=o=>/^60100000[12]\d\d$/.test(String(o.phone||''))||o.tour==='TOUR-0001'||o.buyer==='Walk-in customer';
+  const real=s.orders.filter(o=>!demo(o));OLD={s,real:real.length,demo:s.orders.length-real.length,orders:real}}}catch(e){}return OLD}
+function oldCard(old,c){return `<div class="card" style="background:var(--surface-2)"><h2>Data lama Order Hub (dalam browser ini)</h2>
+ <p class="small" style="margin:0">${old.real} order sebenar · ${old.demo} order contoh (tak dipindah).${c.lamaAt?` Dah dipindah pada ${fDate(c.lamaAt)}.`:''}</p>
+ <div class="row"><button class="btn" data-act="oldbackup">Muat turun data lama (.json)</button>${old.real&&!c.lamaAt?`<button class="btn pri" data-act="oldgo">Pindah ${old.real} order ke database</button>`:''}</div>
+ <p class="small muted" style="margin:0">Data lama dalam browser tak dipadam. Ia kekal sebagai backup.</p></div>`}
+function mapOld(o){const st={DELIVERED:'delivered',SHIPPED:'shipped','DELIVERY ISSUE':'shipped',CANCELLED:'cancelled'}[o.status]||'packing';const ts=Date.parse(o.created)||Date.now();
+ const addr=[o.address,o.postcode,o.city,o.state].filter(Boolean).join(', ');
+ return {no:o.no,ts,src:'lama',cust:{name:o.buyer||'',phone:normPhone(o.phone),addr,pc:o.postcode||''},qty:N(o.qty),items:[{k:/habbat/i.test(o.pname||'')?'h':'m',name:o.pname||'',qty:N(o.qty)}],status:st,courier:o.courier||'',tracking:cleanTrk(o.track||''),shippedAt:ts,hist:[{s:st,ts}],updated:ts,
+  lama:{unit:o.unit??null,postage:o.postage??null,method:o.method||'',pay:o.pay||'',btype:o.btype||'',notes:o.notes||'',fulfil:o.fulfil||''}}}
+async function oldGo(){const old=oldInfo();if(!old)return;const list=old.orders.filter(o=>o.no&&!S.orders[o.no]);toast('Memindah '+list.length+' order…');
+ const bad=await pool(list,o=>setDoc('orders',o.no,mapOld(o)));
+ if(!bad)try{await setCfg({lamaAt:Date.now(),lamaN:list.length})}catch(e){}
+ toast(bad?`${list.length-bad} dipindah, ${bad} gagal. Tekan Pindah sekali lagi.`:`${list.length} order lama dipindah`);paint()}
+
+/* ================= ORDER: WhatsApp messages -> SPX Excel ================= */
+const EO=(()=>{
+ const SAMPLE=`[23/11/2026, 9:12 AM] Contoh Pelanggan: Nama : Azizah
+Alamat: No 12 Jalan Meranti Contoh 51440 Kuala Lumpur
+Number: 0123456789
+Total Botol: 3
+Total Habbatus: 1
+nama : Contoh Leader Hafiz
+alamat : Lot 88 Kampung Contoh, 89300 Telupid Sabah
+no telepon :+60 13-555 0123
+botol 3Selepas buat pembayaran, isi detail dibawah ya`;
+ const HEADERS=["Sequence No.(if multiple items, use same sequence no. in diff rows)","*Recipient Name","*Recipient Phone","*Detail Address","*Postal Code","*Parcel Weight (KG)","Parcel Length (CM)","Parcel Width (CM)","Parcel Height (CM)","*Item Name","Item Quantity","Item Price","Customer Reference No.","*COD Collection(Y/N )","COD Amount","*Payment Method","Delivery Instruction","*Parcel Value (Max 1000 MYR)"];
+ const DK='wmeop.draft';let text=null,rows=[],tmr=0,root=null;
+ const L={name:"nama\\s+penuh|nama\\s+penerima|nama|name",addr:"alamat\\s+penuh|alamat\\s+penghantaran|alamat|address",
+  phone:"no\\.?\\s*(?:telefon|telepon|telephone|tel|hp|h\\/p|fon|phone)|nombor\\s+(?:telefon|telepon|tel|hp|phone)|nombor|number|phone|telefon|telepon|tel|hp",
+  qty2:"(?:total\\s+|jumlah\\s+|bilangan\\s+|bil\\s+)?(?:botol\\s+)?(?:habbatus|habatus|habbatul|habbatussauda|habbatus-sauda)(?:[ \\t]*saud[ae]h?|[ \\t]*sauda')?",
+  qty:"total\\s+botol(?:\\s+minyak(?:\\s+aura)?(?:\\s+saraf)?)?|jumlah\\s+botol|bilangan\\s+botol|bil\\s+botol|kuantiti\\s+botol|total\\s+minyak(?:\\s+aura)?(?:\\s+saraf)?|minyak\\s+aura(?:\\s+saraf)?|minyak|botol|kuantiti|quantity|qty"};
+ const LINE_RE=new RegExp(`^[ \\t]*(?:(${L.name})|(${L.addr})|(${L.phone})|(${L.qty2})|(${L.qty}))(?![a-z])(?:[ \\t]+contoh(?![a-z]))?[ \\t]*[:：=\\-]?[ \\t]*`,"gim");
+ const MID_RE=new RegExp(`(?<=\\S)[ \\t]+(?<!\\b(?:no\\.?|total|jumlah|bil|bilangan|kuantiti|nombor|nama|alamat)[ \\t]+)(${L.name}|${L.addr}|${L.phone}|total\\s+botol|jumlah\\s+botol|total\\s+habbatus|habbatus)(?:[ \\t]+contoh)?[ \\t]*[:：]`,"gi");
+ const clean=t=>t.replace(/\r/g,"").replace(/^[ \t]*\[\d{1,2}\/\d{1,2}\/\d{2,4},?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\s*(?:[ap]\.?\s?m\.?)?\]\s*[^:\n]{1,40}:\s*/gim,"")
+  .replace(/^[ \t]*\d{1,2}\/\d{1,2}\/\d{2,4},?\s+\d{1,2}[:.]\d{2}\s*(?:[ap]\.?\s?m\.?)?\s*-\s*[^:\n]{1,40}:\s*/gim,"").replace(/[*_~]/g,"")
+  .replace(/selepas\s+(?:buat|membuat)\s+pembayaran[^\n]*?(?:di\s*bawah|dibawah)\s*(?:ya|yaa|ye)?[.!]*/gi,"\n").replace(MID_RE,"\n$1:");
+ const firstLine=s=>s.split("\n").map(x=>x.trim()).find(Boolean)||"";
+ function np(p){let d=String(p).replace(/\D/g,"");if(d.startsWith("60"))d="0"+d.slice(2);else if(/^1\d{8,9}$/.test(d))d="0"+d;return d}
+ function parse(raw){const t=clean(raw),hits=[];LINE_RE.lastIndex=0;let m;
+  while((m=LINE_RE.exec(t)))hits.push({f:m[1]?"name":m[2]?"addr":m[3]?"phone":m[4]?"qty2":"qty",start:m.index,v:LINE_RE.lastIndex});
+  const recs=[];let cur=null;
+  hits.forEach((h,i)=>{const val=t.slice(h.v,i+1<hits.length?hits[i+1].start:t.length);const n=cur?Object.keys(cur).length:0;
+   if(!cur||cur[h.f]!==undefined||(h.f==="name"&&n)){cur={};recs.push(cur)}
+   if(h.f==="addr")cur.addr=val.split("\n").map(x=>x.trim()).filter(Boolean).join(", ").replace(/,\s*,/g,",").replace(/\s+/g," ");
+   else if(h.f==="qty"||h.f==="qty2")cur[h.f]=(firstLine(val).match(/\d+/)||val.match(/\d+/)||[""])[0];
+   else cur[h.f]=firstLine(val).replace(/\s+/g," ")});
+  return recs.filter(r=>Object.keys(r).length>=2).map((r,i)=>{const addr=r.addr||"";return{id:i+"-"+Math.random().toString(36).slice(2,7),name:r.name||"",phone:np(r.phone||""),addr,pc:postcodeOf(addr),pcAuto:true,qty:r.qty||"",qty2:r.qty2||""}})}
+ const STATES=[[1000,2999,"Perlis"],[5000,9999,"Kedah"],[10000,14999,"Pulau Pinang"],[15000,18999,"Kelantan"],[20000,24999,"Terengganu"],[25000,28999,"Pahang"],[30000,36999,"Perak"],[39000,39999,"Pahang"],[40000,48999,"Selangor"],[49000,49999,"Pahang"],[50000,60999,"Kuala Lumpur"],[62000,62999,"Putrajaya"],[63000,68999,"Selangor"],[69000,69999,"Pahang"],[70000,73999,"Negeri Sembilan"],[75000,78999,"Melaka"],[79000,86999,"Johor"],[87000,87999,"Labuan"],[88000,91999,"Sabah"],[93000,98999,"Sarawak"]];
+ const SW=[["Perlis",/\bperlis\b/gi],["Kedah",/\bkedah\b/gi],["Pulau Pinang",/\b(?:pulau\s+pinang|p\.?\s*pinang|penang)\b/gi],["Kelantan",/\bkelantan\b/gi],["Terengganu",/\b(?:terengganu|trengganu|t'?ganu)\b/gi],["Pahang",/\bpahang\b/gi],["Perak",/\bperak\b/gi],["Selangor",/\bselangor\b/gi],["Kuala Lumpur",/\b(?:kuala\s+lumpur|kl)\b/gi],["Putrajaya",/\bputrajaya\b/gi],["Negeri Sembilan",/\b(?:negeri\s+sembilan|n\.?\s*sembilan|n9)\b/gi],["Melaka",/\b(?:melaka|malacca)\b/gi],["Johor",/\bjohor\b/gi],["Labuan",/\blabuan\b/gi],["Sabah",/\bsabah\b/gi],["Sarawak",/\bsarawak\b/gi]];
+ const KL_SEL=["Kuala Lumpur","Selangor","Putrajaya"];
+ function stateOf(pc){if(!/^\d{5}$/.test(pc))return"";const n=+pc,s=STATES.find(x=>n>=x[0]&&n<=x[1]);return s?s[2]:""}
+ function stateInAddr(a){let best="",at=-1;SW.forEach(([nm,re])=>{re.lastIndex=0;let m;while((m=re.exec(a)))if(m.index>at){at=m.index;best=nm}});return best}
+ const addrPcs=a=>[...new Set((a.match(/\b\d{5}\b/g)||[]).filter(p=>stateOf(p)))];
+ function postcodeOf(a){const m=addrPcs(a);return m.length?m[m.length-1]:""}
+ const east=pc=>["Labuan","Sabah","Sarawak"].includes(stateOf(pc));
+ const IT=()=>cfg().items;
+ const weightOf=r=>r2(qn(r.qty)*IT().m.weight+qn(r.qty2)*IT().h.weight);
+ /* Excel SPX always declares the retail price, leader orders included: parcel value is what SPX pays back if a parcel is lost */
+ const pr=(r,k)=>N(IT()[k].price);
+ const valueOf=r=>r2(qn(r.qty)*pr(r,'m')+qn(r.qty2)*pr(r,'h'));
+ const comboOf=r=>[qn(r.qty)?qn(r.qty)+" botol":"",qn(r.qty2)?qn(r.qty2)+" habbatus":""].filter(Boolean).join(" + ");
+ function check(r,dupes){const out=[],ph=np(r.phone),q=qn(r.qty),q2=qn(r.qty2);
+  if(!r.name.trim())out.push(["err","Nama kosong"]);
+  if(!ph)out.push(["err","Nombor telefon kosong"]);
+  else if(/^01\d{8,9}$/.test(ph)){if(ph.startsWith("011")?ph.length!==11:ph.length!==10)out.push(["warn",`Nombor ${ph.length} digit, semak`])}
+  else if(/^0[3-9]\d{7,8}$/.test(ph))out.push(["warn","Nombor rumah, bukan handphone"]);
+  else out.push(["err",`Nombor tak sah (${ph.length} digit)`]);
+  if(!r.addr.trim())out.push(["err","Alamat kosong"]);else if(r.addr.trim().length<20)out.push(["warn","Alamat terlalu pendek"]);
+  const inA=addrPcs(r.addr);
+  if(!r.pc)out.push(["err","Poskod tiada"]);
+  else if(!/^\d{5}$/.test(r.pc)||!stateOf(r.pc))out.push(["err","Poskod tak sah"]);
+  else if(!inA.length)out.push(["err",`Alamat tiada poskod. Tambah ${r.pc} dalam alamat`]);
+  else if(!inA.includes(r.pc))out.push(["err",`Poskod tak sama: alamat ${inA.join("/")}, kolum ${r.pc}`]);
+  if(inA.length>1)out.push(["warn",`Alamat ada ${inA.length} nombor 5 digit (${inA.join(", ")}), pastikan poskod betul`]);
+  const sP=stateOf(r.pc),sA=stateInAddr(r.addr);
+  if(sP&&sA&&sP!==sA&&!(KL_SEL.includes(sP)&&KL_SEL.includes(sA)))out.push(["err",`Poskod ${r.pc} ialah ${sP}, tapi alamat sebut ${sA}`]);
+  if(!q&&!q2)out.push(["err","Bilangan item tiada"]);
+  if(q>20)out.push(["warn",`${q} botol minyak, betul ke?`]);if(q2>20)out.push(["warn",`${q2} habbatus, betul ke?`]);
+  if(valueOf(r)>1000)out.push(["err","Nilai parcel lebih RM1000"]);
+  if(ph&&dupes[ph]>1)out.push(["warn","Nombor sama dengan order lain"]);
+  return out}
+ const statusOf=iss=>iss.some(i=>i[0]==="err")?"err":iss.length?"warn":"ok";
+ const dupeMap=()=>{const d={};rows.forEach(r=>{const p=np(r.phone);if(p)d[p]=(d[p]||0)+1});return d};
+ function view(){return `<div class="eo stack" id="eo-root">${localHint()}
+  <div class="head"><div><h1>Order WhatsApp ke SPX</h1><p>Paste, semak, simpan dan muat turun Excel</p></div></div>
+  <div class="eo-top">
+   <section class="card"><div class="ch"><h2>1. Paste mesej order</h2><button class="btn sm" type="button" data-eo="clear">Kosongkan</button></div>
+    <div class="hint warn" id="eo-sample">Ini contoh rekaan. Kosongkan dan paste order sebenar dari WhatsApp.</div>
+    <textarea class="paste" id="eo-paste" spellcheck="false" aria-label="Mesej order dari WhatsApp"></textarea>
+    <p class="small muted" style="margin:0">Label dikenal: Nama, Alamat, Number / No tel, Total Botol, Total Habbatus.</p></section>
+   <section class="card band"><h2>2. Simpan & muat turun</h2>
+    <div class="tally"><div class="stat ok"><b id="eo-ready">0</b><span>order sedia</span></div><div class="stat"><b id="eo-b1">0</b><span>botol minyak · <strong id="eo-b2">0</strong> habbatus</span></div><div class="stat warn"><b id="eo-warn">0</b><span>perlu semak</span></div><div class="stat err"><b id="eo-err">0</b><span>rosak, tak masuk Excel</span></div></div>
+    <p class="small muted" id="eo-east" style="margin:0"></p>
+    <button class="btn pri wide" type="button" data-eo="xlsx">Simpan order & muat turun Excel SPX</button>
+    <button class="btn wide" type="button" data-eo="note">${I.copy}Salin nota waybill untuk group packing</button>
+    <details class="more"><summary class="small">Pilihan lain</summary><div style="margin-top:10px"><button class="btn wide sm" type="button" data-eo="tsv">Salin baris untuk template SPX (sel A2)</button></div></details>
+    <div class="hint">3. Lepas submit di SPX: export senarai order, kemudian import di tab <a href="#tracking" style="color:inherit;font-weight:700">Tracking</a>.</div></section>
+  </div>
+  <section class="stack"><div class="ch"><h2>Semak order</h2><span class="small muted">Tekan mana-mana ruang untuk betulkan</span></div>
+   <div class="tbox"><table><thead><tr><th>#</th><th>Status</th><th>Nama</th><th>Telefon</th><th>Alamat</th><th>Poskod</th><th>Minyak</th><th>Habbatus</th><th>Negeri ikut poskod</th><th></th></tr></thead><tbody id="eo-tb"></tbody></table></div></section>
+ </div>`}
+ function mount(){root=$('#eo-root');
+  if(text===null){let d=null;try{d=localStorage.getItem(DK)}catch(e){}text=d||SAMPLE;rows=parse(text)}
+  $('#eo-paste').value=text;$('#eo-sample').hidden=text!==SAMPLE;
+  root.addEventListener('input',onInput);root.addEventListener('click',onClick);root.addEventListener('focusout',onBlur);table()}
+ function table(){const tb=$('#eo-tb');if(!tb)return;
+  if(!rows.length){tb.innerHTML=`<tr><td colspan="10" class="empty-row">Belum ada order. Paste mesej WhatsApp di atas.</td></tr>`;tally();return}
+  tb.innerHTML=rows.map((r,i)=>`<tr data-id="${r.id}"><td class="seq">${i+1}</td><td class="c-st st" data-l="Order ${i+1}"></td>
+   <td class="c-name" data-l="Nama"><input class="cell" data-k="name" value="${esc(r.name)}" aria-label="Nama order ${i+1}" style="min-width:150px"></td>
+   <td class="c-phone" data-l="Telefon"><input class="cell mono" data-k="phone" value="${esc(r.phone)}" inputmode="tel" aria-label="Telefon order ${i+1}" style="min-width:120px"></td>
+   <td class="c-addr" data-l="Alamat"><textarea class="cell" data-k="addr" rows="2" aria-label="Alamat order ${i+1}" style="min-width:250px">${esc(r.addr)}</textarea></td>
+   <td class="c-pc" data-l="Poskod"><input class="cell mono" data-k="pc" value="${esc(r.pc)}" inputmode="numeric" maxlength="5" aria-label="Poskod order ${i+1}" style="width:78px"></td>
+   <td class="c-q1" data-l="Minyak"><input class="cell mono" data-k="qty" value="${esc(r.qty)}" inputmode="numeric" aria-label="Botol minyak order ${i+1}" style="width:58px"></td>
+   <td class="c-q2" data-l="Habbatus"><input class="cell mono" data-k="qty2" value="${esc(r.qty2)}" inputmode="numeric" aria-label="Habbatus order ${i+1}" style="width:58px"></td>
+   <td class="c-rg rg" data-l="Negeri"></td>
+   <td class="c-del"><button class="btn sm" type="button" data-eo="del" aria-label="Buang order ${i+1}">Buang</button></td></tr>`).join('');
+  tally()}
+ function tally(){const d=dupeMap();let ready=0,b1=0,b2=0,w=0,e=0,ld=0;const ea={};
+  rows.forEach(r=>{const iss=check(r,d),s=statusOf(iss);r._st=s;
+   if(s==="err")e++;else{ready++;b1+=qn(r.qty);b2+=qn(r.qty2);if(s==="warn")w++;if(east(r.pc)){const k=stateOf(r.pc);ea[k]=(ea[k]||0)+1}}
+   const tr=root&&root.querySelector(`tr[data-id="${r.id}"]`);if(!tr)return;
+   tr.querySelector('.st').innerHTML=`<span class="chip ${s}">${{ok:'Sedia',warn:'Semak',err:'Rosak'}[s]}</span>${r.saved?' <span class="chip info">Disimpan</span>':''}`+(iss.length?`<ul class="issues">${iss.map(x=>`<li class="${x[0]}">${esc(x[1])}</li>`).join('')}</ul>`:'');
+   const sp=stateOf(r.pc);tr.querySelector('.rg').innerHTML=sp?`<span class="chip ${east(r.pc)?'east':'ok'}">${sp}</span>`:'<span class="small muted">–</span>'});
+  const set=(id,v)=>{const el=$('#'+id);if(el)el.textContent=v};
+  set('eo-ready',ready);set('eo-b1',b1);set('eo-b2',b2);set('eo-warn',w);set('eo-err',e);
+  const en=Object.entries(ea);set('eo-east',(en.length?`Sabah/Sarawak/Labuan: ${en.map(([k,v])=>v+' '+k).join(', ')}. Pastikan customer bayar postage RM15.`:'Semua order sedia dalam Semenanjung (postage RM8).'))}
+ const rowOf=el=>{const tr=el.closest('tr');return tr&&rows.find(x=>x.id===tr.dataset.id)};
+ function onInput(e){const t=e.target;
+  if(t.id==='eo-paste'){text=t.value;$('#eo-sample').hidden=text!==SAMPLE;try{localStorage.setItem(DK,text)}catch(x){}clearTimeout(tmr);tmr=setTimeout(()=>{rows=parse(text);table()},250);return}
+  const k=t.dataset.k;if(!k)return;const r=rowOf(t);if(!r)return;
+  r[k]=t.value;
+  if(k==='pc')r.pcAuto=false;
+  if(k==='addr'&&r.pcAuto){r.pc=postcodeOf(r.addr);const p=t.closest('tr').querySelector('[data-k="pc"]');if(p)p.value=r.pc}
+  tally()}
+ function onBlur(e){if(e.target.dataset.k!=='phone')return;const r=rowOf(e.target);if(r){r.phone=np(r.phone);e.target.value=r.phone;tally()}}
+ function onClick(e){const b=e.target.closest('[data-eo]');if(!b)return;const a=b.dataset.eo;
+  if(a==='clear'){text='';try{localStorage.setItem(DK,'')}catch(x){}const p=$('#eo-paste');p.value='';$('#eo-sample').hidden=true;rows=[];table();p.focus();return}
+  if(a==='del'){const r=rowOf(b);rows=rows.filter(x=>x!==r);table();return}
+  ({xlsx,tsv,note})[a]&&({xlsx,tsv,note})[a]()}
+ const ready=()=>rows.filter(r=>r._st!=='err');
+ const outPhone=p=>{const d=np(p),f=cfg().phoneFmt;return f==='60'?'6'+d:f==='bare'?d.replace(/^0/,''):d};
+ function toRows(r,i){const it=IT(),base=x=>[i+1,r.name.trim(),outPhone(r.phone),r.addr.trim(),r.pc,weightOf(r),"","","",x.n,x.q,x.p,"","N","","Sender Pay","",valueOf(r)];
+  const a=[];if(qn(r.qty))a.push({n:it.m.name,q:qn(r.qty),p:pr(r,'m')});if(qn(r.qty2))a.push({n:it.h.name,q:qn(r.qty2),p:pr(r,'h')});return a.map(base)}
+ const allRows=ok=>ok.flatMap(toRows);
+ async function saveOrders(list){if(role==='staff')return 0;const td=today(),it=IT();let n=0;
+  const todo=list.filter(r=>!r.saved);
+  const bad=await pool(todo,async r=>{const ph=np(r.phone),tot=qn(r.qty)+qn(r.qty2);
+   const dup=orders().find(o=>o.src==='wa'&&normPhone(o.cust&&o.cust.phone)===ph&&dayOf(o.ts)===td&&qtyOf(o)===tot);if(dup){r.saved=dup.id;return}
+   const no=genNo(),ts=Date.now(),items=[];if(qn(r.qty))items.push({k:'m',name:it.m.name,qty:qn(r.qty)});if(qn(r.qty2))items.push({k:'h',name:it.h.name,qty:qn(r.qty2)});
+   await setDoc('orders',no,{no,ts,src:'wa',cust:{name:r.name.trim(),phone:ph,addr:r.addr.trim(),pc:r.pc},qty:tot,items,status:'packing',courier:'SPX Express',tracking:'',hist:[{s:'packing',ts}],updated:ts});
+   r.saved=no;n++},6);
+  if(bad)toast(`${bad} order gagal disimpan. Tekan sekali lagi.`);return n}
+ async function xlsx(){const ok=ready();if(!ok.length)return toast('Tiada order sedia.');
+  toast('Menyimpan order…');let n=0;try{n=await saveOrders(ok)}catch(e){return fail(e)}tally();
+  let X;try{X=await loadXLSX()}catch(e){return toast('Order disimpan. Excel tak dapat disediakan, semak internet.')}
+  const ws=X.utils.aoa_to_sheet([HEADERS,...allRows(ok)]);ws['!cols']=[8,22,15,45,10,12,10,10,10,20,8,9,18,10,10,13,16,14].map(w=>({wch:w}));
+  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Mass Order Creation');
+  await saveFile(`spx_order_${stamp()}.xlsx`,new Blob([X.write(wb,{bookType:'xlsx',type:'array'})]),`${n} order baru disimpan · Excel ${ok.length} order sedia`)}
+ function tsv(){const ok=ready();if(!ok.length)return toast('Tiada order sedia.');copy(allRows(ok).map(r=>r.map(c=>String(c).replace(/[\t\n]/g,' ')).join('\t')).join('\n'),`${ok.length} order disalin. Paste di sel A2 template SPX.`)}
+ function note(){const ok=ready();if(!ok.length)return toast('Tiada order sedia.');const by={};
+  ok.forEach(r=>{const k=qn(r.qty)*1000+qn(r.qty2);(by[k]=by[k]||{l:comboOf(r),n:0}).n++});
+  const t1=ok.reduce((s,r)=>s+qn(r.qty),0),t2=ok.reduce((s,r)=>s+qn(r.qty2),0);
+  copy(`WAYBILL ${new Date().toLocaleDateString('ms-MY')}\n\n${Object.keys(by).map(Number).sort((a,b)=>a-b).map(k=>`${by[k].l} : ${by[k].n} waybill`).join('\n')}\n\nJumlah: ${ok.length} waybill, ${t1} botol minyak${t2?`, ${t2} habbatus`:''}`,'Nota waybill disalin. Paste di bawah PDF dalam group.')}
+ return{view,mount,tally,_t:{parse,check,allRows,ready,rows:()=>rows,saveOrders}};
+})();
+
+/* ================= copy & toast ================= */
+async function copy(text,msg){let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){}
+ if(!ok)try{const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;top:0;opacity:0;font-size:16px';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,text.length);ok=document.execCommand('copy');ta.remove()}catch(e){}
+ if(ok)toast(msg);else{const el=$('#modal');el.dataset.keep='1';el.innerHTML=`<div class="ov" data-close="1"><div class="sheet"><div class="ch"><h2>Salin teks</h2><button class="btn sm" data-act="close">Tutup</button></div><p class="small muted" style="margin:0">Tekan lama dalam kotak, pilih Select All, kemudian Copy.</p><textarea class="i code" readonly>${esc(text)}</textarea></div></div>`;const t=$('#modal textarea');t.focus();t.select()}
+ return ok}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)}
+
+/* ================= events ================= */
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='addf')saveQuick()});
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-go],[data-act],[data-open],[data-qd],[data-fl],[data-close],[data-sheet],[data-seg],[data-askdel],[data-del],[data-nodel]');if(!t)return;
+ if(t.dataset.close!==undefined){if(e.target===t){SH=null;M=null;delete $('#modal').dataset.keep;renderModal()}return}
+ if(t.dataset.go){document.body.classList.remove('mopen');asStaff=false;location.hash===('#'+t.dataset.go)?route():location.hash=t.dataset.go;return}
+ if(t.dataset.open){M={id:t.dataset.open};renderModal();return}
+ if(t.dataset.sheet){openSheet(t.dataset.sheet);return}
+ if(t.dataset.seg){readSheet();SH[t.dataset.seg]=t.dataset.v;renderModal();return}
+ if(t.dataset.qd){const inp=$('#'+t.dataset.for);if(inp){inp.value=Math.max(0,qn(inp.value)+ +t.dataset.qd);readSheet()}return}
+ if(t.dataset.fl){FL=t.dataset.fl;paint();return}
+ if(t.dataset.askdel){DEL=t.dataset.askdel;paint();return}
+ if(t.dataset.nodel){DEL=null;paint();return}
+ if(t.dataset.del){const id=t.dataset.del,col=t.dataset.col==='masuk'?'masuk':'stok';DEL=null;delDoc(col,id).then(()=>{toast('Rekod dipadam');paint()}).catch(fail);return}
+ const a=t.dataset.act;
+ ({login:doLogin,logout:doLogout,menu:()=>setMenu(!document.body.classList.contains('mopen')),menuclose:()=>setMenu(false),
+  close:()=>{SH=null;M=null;delete $('#modal').dataset.keep;renderModal();if(later){later=false;paint()}},
+  'save-masuk':()=>saveSheet('masuk'),'save-retail':()=>saveSheet('retail'),'save-pulangan':()=>saveSheet('pulangan'),'save-tiktok':()=>saveSheet('tiktok'),'save-laras':()=>saveSheet('laras'),
+  copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
+  delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
+  askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
+  mprev:()=>{monShift(-1);paint()},gday:()=>{GDAY=GDAY===t.dataset.day?null:t.dataset.day;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
+  savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
+  backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},
+  oldbackup:()=>{const o=oldInfo();if(o)saveFile(`order-hub-lama_${stamp()}.json`,new Blob([JSON.stringify(o.s)]),'Data lama disimpan')},oldgo:oldGo
+ })[a]?.();
+});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id&&t.id.startsWith('sh-')&&SH){readSheet();if(SH.t==='tiktok'){const B=tkNames().reduce((a,_,i)=>a+botol((SH.L||{})[i]),0);const el=$('#sh-tot');if(el)el.textContent=`${B} botol`}return}
+ if(t.id==='f-phone'){F.phone=t.value;F.dupOk=false;return}if(t.id==='f-name'){F.name=t.value;return}if(t.id==='f-qty'){F.qty=t.value;return}if(t.id==='f-trk'){F.trk=t.value;F.dupOk=false;return}
+ if(t.id==='q'){Q=t.value;const p=t.selectionStart;paint();const n=$('#q');if(n){n.focus();n.setSelectionRange(p,p)}return}
+ if(t.dataset.e&&M&&M.e){M.e[t.dataset.e]=t.value;return}
+ if(t.dataset.c&&CF){CF[t.dataset.c]=t.value}});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='rdayPick'){const v=t.value,td=today();RDAY=!v||v>=td?null:v;DEL=null;t.blur();paint();return}
+ if(t.id==='f-cam'&&t.files&&t.files[0])scan(t.files[0]);
+ if(t.id==='spxFile'&&t.files&&t.files[0])readSpx(t.files[0]);
+ if(t.id==='rstFile'&&t.files&&t.files[0])readRestore(t.files[0]);
+ if(t.dataset.c==='phoneFmt'&&CF)CF.phoneFmt=t.value;
+ if(t.id==='sh-d'&&SH&&SH.t==='tiktok'){readSheet();renderModal()}
+ if(t.id==='logoFile'&&t.files&&t.files[0]&&assets){LOGO_UP=true;paint();try{const c=await shrink(t.files[0],256);await setCfg({logoData:c.toDataURL('image/png')});LOGO='';toast('Logo disimpan')}catch(err){toast('Logo gagal dimuat naik')}LOGO_UP=false;paint()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&(e.target.id==='lgPass'||e.target.id==='lgEmail')){doLogin();return}if(e.key==='Escape'&&document.body.classList.contains('mopen')){setMenu(false);return}if(e.key==='Escape'&&(SH||M)){SH=null;M=null;renderModal()}});
+boot();
+}
