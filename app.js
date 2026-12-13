@@ -161,9 +161,9 @@ addEventListener('hashchange',route);
 /* ---------- drawer menu: logo header + grouped items with coloured icon tiles ---------- */
 const DGROUPS=[['Utama',['kerja','order','tracking']],['Analisis',['customer']],['Stok',['stok']],['Tetapan',['tetapan']]];
 function drawerHTML(){const mine=myViews().map(v=>v[0]),lab=Object.fromEntries(VIEWS);
- const W=[28,20,34,22,30,18,32,24,28,20,26,18];let d='M0 24V18';for(const w of W)d+=`a${w/2} ${w/2} 0 0 1 ${w} 0`;d+='V24z';
+ const d='M0 24V12C26 4 52 18 90 11C128 4 156 16 196 9C236 2 266 15 300 8V24Z';
  return `<div class="dh"><button class="dx" data-act="menuclose" aria-label="Tutup menu">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}</button>
-  <span class="dsp1" aria-hidden="true">✦</span><span class="dsp2" aria-hidden="true">✦</span>
+  <span class="dsp1" aria-hidden="true">✦</span><span class="dsp2" aria-hidden="true">✦</span><span class="dsp3" aria-hidden="true">★</span>
   <div class="dlogo"><img src="icons/icon-192.png" alt=""></div><b>Warisan Maktok Empire</b><small>Operation Hub</small>
   <svg class="dwave" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg></div>
  <div class="dbody">${DGROUPS.map(([g,ks])=>{const L=ks.filter(k=>mine.includes(k));return L.length?`<div class="dg">${g}</div>`+L.map(k=>`<button class="di-${k} ${view===k?'on':''}" data-go="${k}" ${view===k?'aria-current="page"':''}><span class="dic">${I[k]}</span>${lab[k]}</button>`).join(''):''}).join('')}
