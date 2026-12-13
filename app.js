@@ -72,6 +72,7 @@ function sub(col){db.collection(col).onSnapshot(snap=>{const o={};snap.docs.forE
    Same shape as the old claude.ai db: collection(col).doc(id).set/update/delete + onSnapshot,
    backed by table public.docs (col,id,data). Row Level Security decides who may read/write what. */
 const SB=window.supabase.createClient(window.WME_CONFIG.supabaseUrl,window.WME_CONFIG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+const PORTAL='https://wme-semak-tracking.github.io/';
 let ME=null,NOPROF=false,LG={email:'',err:'',busy:false};
 function makeDb(){
  const cache={},subs={};let chan=null;
@@ -186,7 +187,7 @@ function vKerja(){
  const out=T=>T.retail+T.agent+T.leader+T.tiktok+T.shopee+T.keluar;
  const hTd=out(tot(td,'m')),hMon=out(tot(td.slice(0,7),'m'));
  const hr=now.getHours(),salam=hr<12?'Selamat Pagi':hr<14?'Selamat Tengah Hari':hr<19?'Selamat Petang':'Selamat Malam';
- const portal=new URL('semak/',location.href).href;
+ const portal=PORTAL;
  const tile=(cls,icon,lab,val,sub)=>`<div class="dt ${cls}"><span class="di">${icon}</span><span class="dl">${lab}</span><b>${val}</b>${sub?`<span class="ds">${sub}</span>`:''}</div>`;
  const act=(attr,icon,t,sub,badge)=>`<${attr.startsWith('href')?'a':'button'} class="da" ${attr}><span class="di">${icon}</span><span class="dw"><b>${t}</b><span>${sub}</span></span>${badge||''}<span class="dar" aria-hidden="true">›</span></${attr.startsWith('href')?'a':'button'}>`;
  return `${old&&old.real&&!c.lamaAt?`<div class="hint warn">Data lama Order Hub dijumpai dalam browser ini (${old.real} order). <a href="#tetapan" style="color:inherit;font-weight:700">Pindah ke database</a> supaya selamat.</div>`:''}
@@ -471,7 +472,7 @@ async function buildCode(){const c=cfg();if(!LOGO)LOGO=await logoData();const sa
  PCODE='WMETRK1:'+btoa(unescape(encodeURIComponent(JSON.stringify({v:1,biz:{name:c.bizName,wa:c.bizPhone?waNum(c.bizPhone):'',logo:LOGO},upd:Date.now(),salt,rows}))));PN=n}
 function refreshCode(){clearTimeout(codeT);codeT=setTimeout(()=>buildCode().catch(console.error),400)}
 function pendingSync(){const g=N(cfg().portalAt);return orders().filter(o=>N(o.updated||o.ts)>g).length}
-function syncCard(){const u=new URL('semak/',location.href).href;
+function syncCard(){const u=PORTAL;
  return `<section class="card"><div class="ch"><h2>Portal customer</h2><span class="chip ok">Auto</span></div><p class="small muted" style="margin:0">Customer semak status dan tracking sendiri guna no telefon. Portal ini terus guna data terkini, tak perlu salin kod lagi.</p>
  <div class="row"><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Buka portal</a><button class="btn" data-act="copyportal">${I.copy}Salin link portal</button></div></section>`}
 async function copyCode(){if(!PCODE)await buildCode();const ok=await copy(PCODE,'Kod disalin ('+PN+' order). Tampal di portal.');if(!ok)return;try{await setCfg({portalAt:Date.now()})}catch(e){fail(e)}}
@@ -713,7 +714,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.nodel){DEL=null;paint();return}
  if(t.dataset.del){const id=t.dataset.del,col=t.dataset.col==='masuk'?'masuk':'stok';DEL=null;delDoc(col,id).then(()=>{toast('Rekod dipadam');paint()}).catch(fail);return}
  const a=t.dataset.act;
- ({copyportal:()=>copy(new URL('semak/',location.href).href,'Link portal disalin'),login:doLogin,logout:doLogout,menu:()=>setMenu(!document.body.classList.contains('mopen')),menuclose:()=>setMenu(false),
+ ({copyportal:()=>copy(PORTAL,'Link portal disalin'),login:doLogin,logout:doLogout,menu:()=>setMenu(!document.body.classList.contains('mopen')),menuclose:()=>setMenu(false),
   close:()=>{SH=null;M=null;delete $('#modal').dataset.keep;renderModal();if(later){later=false;paint()}},
   'save-masuk':()=>saveSheet('masuk'),'save-retail':()=>saveSheet('retail'),'save-pulangan':()=>saveSheet('pulangan'),'save-tiktok':()=>saveSheet('tiktok'),'save-laras':()=>saveSheet('laras'),
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
