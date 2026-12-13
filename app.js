@@ -178,20 +178,41 @@ function vNone(){if(NOPROF)return `<section class="card band login"><h1>Belum ad
 const localHint=()=>'';
 
 /* ================= HARI NI (owner) ================= */
+/* ---------- dashboard helpers ---------- */
+const outOf=T=>T.retail+T.agent+T.leader+T.tiktok+T.shopee+T.keluar;
+const dayBack2=n=>{const d=new Date();d.setDate(d.getDate()-n);return dayOf(d.getTime())};
+/* bottles out per day for the last n days, oldest first */
+const lastDays=n=>Array.from({length:n},(_,i)=>{const d=dayBack2(n-1-i);return{d,v:outOf(tot(d,'m'))}});
+/* how long the stock lasts at the last 14 days' pace */
+function forecast(bk){const v=lastDays(14).reduce((a,x)=>a+x.v,0)/14;if(!(v>0)||bk<=0)return null;const days=Math.floor(bk/v),end=new Date();end.setDate(end.getDate()+days);return{days,avg:v,end:end.getTime()}}
+/* leaders' bottles (TikTok + Shopee + own retail) over the last 7 days */
+function leaderBoard(){const m={};lastDays(7).forEach(({d})=>{const P=tot(d,'m').people;for(const[n,v]of Object.entries(P)){if(n==='HQ'||n==='Lain-lain')continue;m[n]=(m[n]||0)+v.tiktok+v.shopee+v.manual}});return Object.entries(m).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1])}
+let CONF=false;
+function confetti(){if(CONF)return;CONF=true;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const box=document.createElement('div');box.className='confetti';box.setAttribute('aria-hidden','true');
+ const C=['#7A1F35','#D9B36A','#E8A0B0','#6FA8DC','#7CC99A','#F2C94C'];
+ for(let i=0;i<90;i++){const e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.background=C[i%C.length];e.style.animationDelay=(Math.random()*.8)+'s';e.style.animationDuration=(2.2+Math.random()*1.6)+'s';e.style.transform='rotate('+Math.random()*360+'deg)';box.appendChild(e)}
+ document.body.appendChild(box);setTimeout(()=>box.remove(),4500)}
 function vKerja(){
  const os=orders(),td=today(),c=cfg(),now=new Date();
  const savedToday=os.filter(o=>o.src==='wa'&&dayOf(o.ts)===td).length;
  const noTrk=os.filter(o=>!o.tracking&&o.status!=='cancelled'&&o.status!=='delivered');
  const late=noTrk.filter(o=>Date.now()-o.ts>3*864e5);
  const old=oldInfo(),bk=baki('m'),low=bk<=(c.low||0);
- const out=T=>T.retail+T.agent+T.leader+T.tiktok+T.shopee+T.keluar;
- const hTd=out(tot(td,'m')),hMon=out(tot(td.slice(0,7),'m'));
+ const hTd=outOf(tot(td,'m')),hMon=outOf(tot(td.slice(0,7),'m')),fc=forecast(bk),L7=lastDays(7),LB=leaderBoard().slice(0,3);
+ const tgt=N(c.target),pct=tgt?Math.min(100,Math.round(hMon/tgt*100)):0,dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),left=dim-now.getDate()+1;
+ if(tgt&&hMon>=tgt){const k='wme-conf-'+td.slice(0,7);let seen=false;try{seen=localStorage.getItem(k)==='1';localStorage.setItem(k,'1')}catch(e){}if(!seen)setTimeout(confetti,400)}
  const hr=now.getHours(),salam=hr<12?'Selamat Pagi':hr<14?'Selamat Tengah Hari':hr<19?'Selamat Petang':'Selamat Malam';
  const portal=PORTAL;
  const tile=(cls,icon,lab,val,sub)=>`<div class="dt ${cls}"><span class="di">${icon}</span><span class="dl">${lab}</span><b>${val}</b>${sub?`<span class="ds">${sub}</span>`:''}</div>`;
  const act=(attr,icon,t,sub,badge)=>`<${attr.startsWith('href')?'a':'button'} class="da" ${attr}><span class="di">${icon}</span><span class="dw"><b>${t}</b><span>${sub}</span></span>${badge||''}<span class="dar" aria-hidden="true">›</span></${attr.startsWith('href')?'a':'button'}>`;
  return `${old&&old.real&&!c.lamaAt?`<div class="hint warn">Data lama Order Hub dijumpai dalam browser ini (${old.real} order). <a href="#tetapan" style="color:inherit;font-weight:700">Pindah ke database</a> supaya selamat.</div>`:''}
  <section class="hero"><span class="hd">${fDay(td)} ${now.getFullYear()}</span><h1>${salam} Admin &amp; Team ✨</h1><p>Jom tengok jualan hari ni.</p></section>
+
+ <section class="card dcard goal">${tgt?(()=>{const R=46,Cc=2*Math.PI*R;return `<svg viewBox="0 0 120 120" class="ring" role="img" aria-label="${pct}% sasaran"><circle cx="60" cy="60" r="${R}" class="rb"/><circle cx="60" cy="60" r="${R}" class="rf" style="stroke-dasharray:${Cc};stroke-dashoffset:${Cc*(1-pct/100)}"/><text x="60" y="58" class="rp">${pct}%</text><text x="60" y="76" class="rs">sasaran</text></svg>
+  <div class="gt"><span class="dl">Sasaran ${BLF[now.getMonth()]}</span><b>${hMon.toLocaleString()} <small>/ ${tgt.toLocaleString()} botol</small></b>
+  <span class="ds">${hMon>=tgt?'Tahniah! Sasaran bulan ni dah tercapai 🎉':'Lagi '+(tgt-hMon).toLocaleString()+' botol · ±'+Math.ceil((tgt-hMon)/left)+' sehari untuk '+left+' hari lagi'}</span></div>`})()
+  :`<div class="gt"><span class="dl">Sasaran bulanan</span><b style="font-size:1.1rem">Belum ditetapkan</b><span class="ds">Tetapkan sasaran botol sebulan supaya team nampak progres.</span><a class="dlink" href="#tetapan" style="align-self:flex-start;margin-top:6px;text-decoration:none">Tetapkan sasaran →</a></div>`}</section>
  <section class="card dcard"><div class="ch"><h2 class="dh2">Order aktif</h2><button class="dlink" data-go="tracking">Semua order →</button></div>
   ${noTrk.length?`<p class="small muted" style="margin:0"><b style="color:var(--fg)">${noTrk.length}</b> order belum ada tracking${late.length?` · <b style="color:var(--bad)">${late.length} lebih 3 hari</b>`:''}</p>
   <div class="list">${(late.length?late:noTrk).slice(0,3).map(o=>`<button class="it" data-open="${esc(o.id)}"><b>${esc((o.cust&&o.cust.name)||fPhone(o.cust&&o.cust.phone))}</b><span class="chip ${Date.now()-o.ts>3*864e5?'bad':'warn'}">${fDate(o.ts)}</span><span class="t"><span class="mono">${esc(o.no||'')}</span><span>${esc(itemsTxt(o))}</span></span></button>`).join('')}</div>`
@@ -199,9 +220,16 @@ function vKerja(){
  <div class="dtiles">
   ${tile('t1',I.kerja,'Jualan hari ini',hTd,'botol keluar')}
   ${tile('t2',I.retail,'Jualan bulan ini',hMon,'botol keluar')}
-  ${tile('t3',I.stok,'Baki stok',bk,low?'stok rendah!':'botol di tangan')}
+  ${tile('t3',I.stok,'Baki stok',bk,low?'stok rendah!':fc?'cukup ±'+fc.days+' hari':'botol di tangan')}
   ${tile('t4',I.order,'Order hari ini',savedToday,'order WhatsApp')}
  </div>
+ <div class="dtwo">
+ <section class="card dcard"><div class="ch"><h2 class="dh2">Jualan 7 hari</h2><span class="chip">${L7.reduce((a,x)=>a+x.v,0)} botol</span></div>
+  ${(()=>{const mx=Math.max(1,...L7.map(x=>x.v));return `<div class="w7">${L7.map(x=>{const[y,m,d]=x.d.split('-').map(Number),wd=['Ahd','Isn','Sel','Rab','Kha','Jum','Sab'][new Date(y,m-1,d).getDay()];return `<div class="w7c ${x.d===td?'on':''}"><span class="w7v">${x.v}</span><span class="w7b" style="height:${Math.max(4,Math.round(x.v/mx*100))}%"></span><span class="w7d">${x.d===td?'Hari ni':wd}</span></div>`}).join('')}</div>`})()}
+ </section>
+ <section class="card dcard"><div class="ch"><h2 class="dh2">Juara leader 🏆</h2><span class="chip">7 hari</span></div>
+  ${LB.length?`<ol class="lb">${LB.map(([n,v],i)=>`<li class="p${i+1}"><span class="md">${['🥇','🥈','🥉'][i]}</span><b>${esc(n)}</b><span class="lv">${v} botol</span></li>`).join('')}</ol>`:'<p class="small muted" style="margin:0">Belum ada jualan leader dalam 7 hari ni.</p>'}
+ </section></div>
  <section class="card dcard"><h2 class="dh2">Nak buat apa hari ni?</h2><div class="dacts">
   ${act('data-go="order"',I.order,'Order WhatsApp → SPX','Key in order, jana fail SPX','')}
   ${act('data-go="tracking"',I.tracking,'Import tracking dari SPX',noTrk.length?noTrk.length+' order belum ada tracking':'Semua order ada tracking',noTrk.length?`<span class="chip warn">${noTrk.length}</span>`:'')}
@@ -213,7 +241,7 @@ const split=T=>{const hq=T.people.HQ||{tiktok:0,shopee:0},plat=T.tiktok+T.shopee
 function todayBoxes(T,lab='hari ni'){const p=split(T);
  const V=[['HQ',p.hq],['Agent',p.agent],['Leader',p.leader],['Keluar stok',T.keluar]];
  return `<div class="g3 small">${V.map(([l,v])=>`<div><span class="muted">${l} ${/^\D+$/.test(lab)&&lab.length<10?lab:''}</span><br><b class="mono">${v}</b></div>`).join('')}</div>`}
-function balCards(b,c){const low=c.low||0;return `<div class="bal" style="grid-template-columns:minmax(0,1fr)">${['m'].map(k=>`<div class="${b[k]<=low?'low':''}"><span>${ITEM[k]}${b[k]<=low?' · stok rendah':''}</span><b>${b[k]}</b><span>botol di tangan</span></div>`).join('')}</div>`}
+function balCards(b,c){const low=c.low||0;return `<div class="bal" style="grid-template-columns:minmax(0,1fr)">${['m'].map(k=>`<div class="${b[k]<=low?'low':''}"><span>${ITEM[k]}${b[k]<=low?' · stok rendah':''}</span><b>${b[k]}</b><span>botol di tangan</span>${(()=>{const f=forecast(b[k]);return f?`<span class="fc">Cukup ±${f.days} hari · sampai ${fDate(f.end)} (purata ${Math.round(f.avg)} botol sehari)</span>`:''})()}</div>`).join('')}</div>`}
 const itemsTxt=o=>(o.items&&o.items.length?o.items.map(i=>i.qty+' '+(i.k==='h'||/habbat/i.test(i.name||'')?'habbatus':'botol')).join(' + '):qtyOf(o)+' botol');
 
 /* ================= STOK (owner + Aimy) ================= */
@@ -479,7 +507,7 @@ async function copyCode(){if(!PCODE)await buildCode();const ok=await copy(PCODE,
 
 /* ================= TETAPAN (owner) ================= */
 let CF=null,LOGO_UP=false,RST=null;
-function vTetapan(){if(!CF){const c=cfg();CF={bizName:c.bizName,bizPhone:c.bizPhone,portalUrl:c.portalUrl,prefix:c.prefix,low:c.low,phoneFmt:c.phoneFmt,mN:c.items.m.name,mP:c.items.m.price,mW:c.items.m.weight,hN:c.items.h.name,hP:c.items.h.price,hW:c.items.h.weight,tk:leaderNames().join('\n')}}
+function vTetapan(){if(!CF){const c=cfg();CF={bizName:c.bizName,bizPhone:c.bizPhone,portalUrl:c.portalUrl,prefix:c.prefix,low:c.low,target:c.target||'',phoneFmt:c.phoneFmt,mN:c.items.m.name,mP:c.items.m.price,mW:c.items.m.weight,hN:c.items.h.name,hP:c.items.h.price,hW:c.items.h.weight,tk:leaderNames().join('\n')}}
  const f=(k,l,a='')=>`<label class="f">${l}<input class="i" data-c="${k}" value="${esc(CF[k])}" ${a}></label>`,c=cfg(),old=oldInfo();
  return `${localHint()}<div class="head"><div><h1>Tetapan</h1><p>Hanya owner nampak menu ini.</p></div></div>
  <section class="card band"><h2>Perniagaan</h2>${f('bizName','Nama perniagaan')}<div class="g2">${f('bizPhone','No WhatsApp kedai','inputmode="tel"')}${f('prefix','Awalan no order','maxlength="5"')}</div>${f('portalUrl','Link portal Semak Tracking','placeholder="https://claude.ai/artifact/…"')}
@@ -489,7 +517,7 @@ function vTetapan(){if(!CF){const c=cfg();CF={bizName:c.bizName,bizPhone:c.bizPh
   <div class="g3">${f('hN','Produk 2')}${f('hP','Harga (RM)','inputmode="decimal"')}${f('hW','Berat (kg)','inputmode="decimal"')}</div>
   <label class="f">Nama leader TikTok (satu nama satu baris)<textarea class="i" data-c="tk" rows="7">${esc(CF.tk)}</textarea></label>
   <p class="small muted" style="margin:0">Nama ini muncul dalam borang Jualan TikTok untuk Aimy.</p>
-  <div class="g2"><label class="f">Format telefon dalam Excel SPX<select class="i" data-c="phoneFmt">${[['bare','123456789 (berjaya di SPX)'],['0','0123456789'],['60','60123456789']].map(([v,l])=>`<option value="${v}" ${CF.phoneFmt===v?'selected':''}>${l}</option>`).join('')}</select></label>${f('low','Amaran stok rendah (botol)','inputmode="numeric"')}</div>
+  <div class="g2"><label class="f">Format telefon dalam Excel SPX<select class="i" data-c="phoneFmt">${[['bare','123456789 (berjaya di SPX)'],['0','0123456789'],['60','60123456789']].map(([v,l])=>`<option value="${v}" ${CF.phoneFmt===v?'selected':''}>${l}</option>`).join('')}</select></label>${f('low','Amaran stok rendah (botol)','inputmode="numeric"')}${f('target','Sasaran jualan sebulan (botol)','inputmode="numeric" placeholder="cth: 2000"')}</div>
   <button class="btn pri wide" data-act="savecfg">Simpan tetapan</button></section>
  <section class="card"><h2>Team</h2><ol class="how"><li>Setiap staf ada login sendiri (email + password). Akaun baru dibuat oleh owner dalam Supabase: Authentication → Users, kemudian diberi role <b>staff</b>.</li><li>Untuk tutup akses staf yang berhenti, padam akaun dia dalam Supabase.</li><li>Aimy cuma nampak skrin Stok. Data customer, order dan tetapan dikunci untuk owner.</li></ol>
   <div class="row"><button class="btn" data-act="staff">Lihat skrin Aimy</button><button class="btn ghost" data-act="logout">Log keluar</button></div></section>
@@ -498,7 +526,7 @@ function vTetapan(){if(!CF){const c=cfg();CF={bizName:c.bizName,bizPhone:c.bizPh
   <div class="row"><button class="btn" data-act="backup">Muat turun backup (.json)</button><label class="btn cam">Pulihkan / import fail .json<input type="file" id="rstFile" accept=".json,application/json"></label></div>
   ${RST?rstCard():''}
   ${old?oldCard(old,c):''}</section>`}
-async function saveCfg(){const c=CF,n=v=>N(v);try{await setCfg({bizName:c.bizName.trim()||DEF.bizName,bizPhone:c.bizPhone.trim(),portalUrl:c.portalUrl.trim(),prefix:(c.prefix||'WME').replace(/[^A-Za-z0-9]/g,'').toUpperCase()||'WME',low:Math.max(0,Math.round(n(c.low))),phoneFmt:c.phoneFmt,
+async function saveCfg(){const c=CF,n=v=>N(v);try{await setCfg({bizName:c.bizName.trim()||DEF.bizName,bizPhone:c.bizPhone.trim(),portalUrl:c.portalUrl.trim(),prefix:(c.prefix||'WME').replace(/[^A-Za-z0-9]/g,'').toUpperCase()||'WME',low:Math.max(0,Math.round(n(c.low))),target:Math.max(0,Math.round(n(c.target))),phoneFmt:c.phoneFmt,
   items:{m:{name:c.mN.trim()||DEF.items.m.name,price:n(c.mP),weight:n(c.mW)||DEF.items.m.weight},h:{name:c.hN.trim()||DEF.items.h.name,price:n(c.hP),weight:n(c.hW)||DEF.items.h.weight}}});
   const names=[...new Set(String(c.tk||'').split('\n').map(x=>x.trim()).filter(Boolean))];if(names.join('|')!==leaderNames().join('|'))await setDoc('stok','cfg-leaders',{t:'cfg',names:names.length?names:DEF_LEADERS,ts:Date.now()});CF=null;LOGO='';toast('Tetapan disimpan');paint()}catch(e){fail(e)}}
 
