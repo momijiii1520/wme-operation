@@ -384,3 +384,5 @@ body{margin:0}
 .tabs .dbadge{margin-left:auto;background:var(--leaf);color:var(--on-leaf);border-radius:999px;font-size:.75rem;font-weight:700;padding:1px 8px;min-width:22px;text-align:center}
 .tabs .on .dbadge{background:var(--on-leaf);color:var(--leaf)}
 @media (prefers-color-scheme: dark){.bxban.ok{background:#173322;border-color:#24503a}}
+.bxwa{display:grid;grid-template-columns:1fr auto;gap:6px;width:100%}
+.bxwa .i{min-width:0;padding:8px 10px}

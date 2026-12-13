@@ -74,11 +74,12 @@ begin
 end $$;
 
 -- 3. What a link is: {"jenis":"leader"|"customer"|"orang"|"none"}. Leader names (same list as Tetapan) only for the leader link;
---    a personal link also says whose it is, so the customer sees "Order melalui <name>".
+--    a personal link also says whose it is ("Tempahan melalui <name>") and that person's WhatsApp number for the help button.
 create or replace function public.borang_info(p_key text) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object('jenis', j,
     'oleh', case when j = 'orang' then (select data->'p'->p_key->>'by' from public.docs where col = 'config' and id = 'borang') else '' end,
+    'wa', case when j = 'orang' then regexp_replace(regexp_replace(coalesce((select data->'p'->p_key->>'wa' from public.docs where col = 'config' and id = 'borang'), ''), '\D', '', 'g'), '^0', '60') else '' end,
     'leaders', case when j = 'leader' then coalesce(
     (select data->'names' from public.docs where col = 'stok' and id = 'cfg-leaders' and jsonb_typeof(data->'names') = 'array'),
     '["Wahidah","Nadiah","Ain","Qusairi","Aliya","Shauqi","Atiq"]'::jsonb) else '[]'::jsonb end)
