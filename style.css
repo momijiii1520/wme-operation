@@ -204,3 +204,5 @@ body.staff{padding-bottom:28px}body.staff #toast{bottom:28px}
 .login{max-width:420px;margin:24px auto 0;width:100%}
 .tabs .dsp{flex:1}
 .tabs .dme{padding:8px 14px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+html{background:var(--bg)}
