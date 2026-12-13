@@ -772,7 +772,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  const rkey=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',v=crypto.getRandomValues(new Uint8Array(24));return Array.from(v,x=>a[x%a.length]).join('')};
  const bLink=k=>PORTAL+'order/#'+k;
  function links(){if(!isOwnerView())return'';const B=S.config.borang||{},cOn=B.ck&&B.cday===myDay();
-  return `<div class="bxk"><div class="bxr"><div><b>👑 Link leader (isi sendiri)</b><span class="small muted">${B.lk?'Kekal sampai kau tukar':'Belum ada'}</span></div><div class="row">${B.lk?`<button class="btn sm pri" type="button" data-eo="lcopy">${I.copy}Salin</button><button class="btn sm" type="button" data-eo="lnew">Tukar link</button>`:`<button class="btn sm pri" type="button" data-eo="lnew">Buat link</button>`}</div></div>
+  return `<div class="bxk">
    <div class="bxr"><div><b>🛍️ Link customer</b><span class="small muted">${cOn?'Aktif hari ni, tamat 12 malam':'Tiada link aktif hari ni'}</span></div><div class="row">${cOn?`<button class="btn sm pri" type="button" data-eo="ccopy">${I.copy}Salin</button><button class="btn sm" type="button" data-eo="coff">Tutup</button>`:`<button class="btn sm pri" type="button" data-eo="cnew">Buat link hari ni</button>`}</div></div>${people(B)}</div>`}
  /* personal links: each leader/agent shares their own link with their own customers; orders arrive tagged with that name */
  let PO=false,PN='',PV='leader',PDEL=null;
@@ -790,7 +790,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  const count=()=>bList().length;
  function page(){return `<div class="stack" id="bg-root"><div class="head"><div><h1>Borang Order</h1><p>Order yang customer, leader & agent isi sendiri</p></div></div>
   <div class="bgwait" id="bg-wait"></div><section class="card bx" id="eo-bx"></section><section class="card bx" id="bg-links"></section></div>`}
- function inbox(){const el=$('#eo-bx');if(!el)return;const L=bList(),K=links(),lk=$('#bg-links');
+ function inbox(){const el=$('#eo-bx');if(!el)return;if(isOwnerView()&&(S.config.borang||{}).lk){saveLinks({lk:''});return}/* old shared leader link retired: kill it */const L=bList(),K=links(),lk=$('#bg-links');
   const inT=rows.filter(r=>r.bid&&!r.saved).length,w=$('#bg-wait');if(w)w.innerHTML=inT?`<a class="bxban ok" href="#order">✅ <b>${inT} order borang dah dalam jadual Order</b><span>Buka Order & Excel →</span></a>`:'';
   if(lk){lk.hidden=!K;lk.innerHTML=K?`<div class="ch"><h2>🔗 Link borang</h2></div>${K}`:''}
   el.innerHTML=`<div class="ch"><h2>📥 Order baru${L.length?` <span class="chip info">${L.length}</span>`:''}</h2>${L.length?`<button class="btn sm pri" type="button" data-eo="ball">Masuk semua ke jadual</button>`:''}</div>
