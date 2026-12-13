@@ -382,7 +382,7 @@ async function saveQuick(){if(busy)return;const ph=normPhone(F.phone),t=cleanTrk
  try{await setDoc('orders',no,{no,ts,src:'scan',cust:{name:F.name.trim(),phone:ph},qty:q,items:[{k:'m',name:cfg().items.m.name,qty:q}],status:'shipped',courier:'SPX Express',tracking:t,shippedAt:ts,hist:[{s:'shipped',ts}],updated:ts});
   F={phone:'',name:'',qty:1,trk:''};MSG='';toast('Disimpan · '+t);paint()}catch(e){fail(e)}finally{busy=false}}
 let zx=null;
-function loadZX(){return zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>ok(window.ZXing);s.onerror=()=>{zx=null;no(new Error('lib'))};document.head.appendChild(s)}))}
+function loadZX(){return zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/zxing.min.js';s.onload=()=>ok(window.ZXing);s.onerror=()=>{zx=null;no(new Error('lib'))};document.head.appendChild(s)}))}
 async function shrink(file,max){const url=URL.createObjectURL(file);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}finally{URL.revokeObjectURL(url)}}
 const pickTrk=vals=>{const v=vals.map(cleanTrk).filter(Boolean);return v.find(x=>/^MY[A-Z0-9]{8,}$/.test(x))||v.find(x=>/\d/.test(x)&&x.length>=8&&x.length<=30)||''};
 async function scan(file){SCANNING=true;paint();let got='';
@@ -393,7 +393,7 @@ async function scan(file){SCANNING=true;paint();let got='';
 
 /* import SPX export */
 let IMP=null,xl=null;
-function loadXLSX(){return xl||(xl=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{xl=null;no(new Error('lib'))};document.head.appendChild(s)}))}
+function loadXLSX(){return xl||(xl=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{xl=null;no(new Error('lib'))};document.head.appendChild(s)}))}
 const parseT=s=>{const m=String(s||'').match(/(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{1,2}):(\d{2}))?/);return m?new Date(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)).getTime():0};
 function spxStatus(s){s=String(s||'').toLowerCase();if(/deliver/.test(s)&&!/fail|undeliver/.test(s))return'delivered';if(/cancel/.test(s))return'cancelled';return'shipped'}
 function parseItems(list,name,n){const out=[];String(list||'').split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(l=>{const p=l.split(',');if(p.length>=4){const q=parseInt(p[p.length-1],10);if(q>0){const nm=p.slice(0,-3).join(',').trim();out.push({k:/habbat/i.test(nm)?'h':'m',name:nm,qty:q})}}});
