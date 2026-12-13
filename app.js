@@ -178,27 +178,35 @@ const localHint=()=>'';
 
 /* ================= HARI NI (owner) ================= */
 function vKerja(){
- const os=orders(),td=today(),c=cfg();
+ const os=orders(),td=today(),c=cfg(),now=new Date();
  const savedToday=os.filter(o=>o.src==='wa'&&dayOf(o.ts)===td).length;
  const noTrk=os.filter(o=>!o.tracking&&o.status!=='cancelled'&&o.status!=='delivered');
- const pend=pendingSync();
- const T=tot(td,'m');
  const late=noTrk.filter(o=>Date.now()-o.ts>3*864e5);
- const old=oldInfo();
- const b={m:baki('m')};
- return `${localHint()}
- ${old&&old.real&&!c.lamaAt?`<div class="hint warn">Data lama Order Hub dijumpai dalam browser ini (${old.real} order). <a href="#tetapan" style="color:inherit;font-weight:700">Pindah ke database</a> supaya selamat.</div>`:''}
- <div class="head"><div><h1>Kerja Hari Ni</h1><p>${fDay(td)}</p></div></div>
- <section class="card band"><h2>Aliran order harian</h2><div class="steps">
-  <div class="step"><span class="n ${savedToday?'done':''}">1</span><div><b>Order WhatsApp → SPX</b><span>${savedToday?savedToday+' order disimpan hari ni':'Belum ada order disimpan hari ni'}</span></div><button class="btn sm" data-go="order">Buka</button></div>
-  <div class="step"><span class="n ${noTrk.length?'':'done'}">2</span><div><b>Import tracking dari SPX</b><span>${noTrk.length?noTrk.length+' order belum ada tracking':'Semua order ada tracking'}</span></div><button class="btn sm" data-go="tracking">Buka</button></div>
-  <div class="step"><span class="n ${pend?'':'done'}">3</span><div><b>Kemas kini portal customer</b><span>${pend?pend+' perubahan belum dihantar':'Portal dah terkini'}</span></div>${pend?`<button class="btn sm pri" data-act="copycode">Salin kod</button>`:'<span class="chip ok">Siap</span>'}</div>
- </div></section>
- <section class="card"><div class="ch"><h2>Stok</h2><button class="btn sm" data-go="stok">Buka</button></div>
-  ${balCards(b,c)}${todayBoxes(T)}
- </section>
- ${late.length?`<section class="card"><div class="ch"><h2>Perlu perhatian</h2><span class="chip bad">${late.length}</span></div><p class="small muted" style="margin:0">Order lebih 3 hari belum ada tracking. Semak dalam SPX.</p>
-  <div class="list">${late.slice(0,5).map(o=>`<button class="it" data-open="${esc(o.id)}"><b>${esc((o.cust&&o.cust.name)||fPhone(o.cust&&o.cust.phone))}</b><span class="chip warn">${fDate(o.ts)}</span><span class="t"><span class="mono">${esc(fPhone(o.cust&&o.cust.phone))}</span><span>${esc(itemsTxt(o))}</span></span></button>`).join('')}</div></section>`:''}`}
+ const old=oldInfo(),bk=baki('m'),low=bk<=(c.low||0);
+ const out=T=>T.retail+T.agent+T.leader+T.tiktok+T.shopee+T.keluar;
+ const hTd=out(tot(td,'m')),hMon=out(tot(td.slice(0,7),'m'));
+ const hr=now.getHours(),salam=hr<12?'Selamat pagi':hr<14?'Selamat tengah hari':hr<19?'Selamat petang':'Selamat malam';
+ const portal=new URL('semak/',location.href).href;
+ const tile=(cls,icon,lab,val,sub)=>`<div class="dt ${cls}"><span class="di">${icon}</span><span class="dl">${lab}</span><b>${val}</b>${sub?`<span class="ds">${sub}</span>`:''}</div>`;
+ const act=(attr,icon,t,sub,badge)=>`<${attr.startsWith('href')?'a':'button'} class="da" ${attr}><span class="di">${icon}</span><span class="dw"><b>${t}</b><span>${sub}</span></span>${badge||''}<span class="dar" aria-hidden="true">›</span></${attr.startsWith('href')?'a':'button'}>`;
+ return `${old&&old.real&&!c.lamaAt?`<div class="hint warn">Data lama Order Hub dijumpai dalam browser ini (${old.real} order). <a href="#tetapan" style="color:inherit;font-weight:700">Pindah ke database</a> supaya selamat.</div>`:''}
+ <section class="hero"><span class="hd">${fDay(td)} ${now.getFullYear()}</span><h1>${salam}, bos ✨</h1><p>Jom tengok jualan hari ni.</p></section>
+ <section class="card dcard"><div class="ch"><h2 class="dh2">Order aktif</h2><button class="dlink" data-go="tracking">Semua order →</button></div>
+  ${noTrk.length?`<p class="small muted" style="margin:0"><b style="color:var(--fg)">${noTrk.length}</b> order belum ada tracking${late.length?` · <b style="color:var(--bad)">${late.length} lebih 3 hari</b>`:''}</p>
+  <div class="list">${(late.length?late:noTrk).slice(0,3).map(o=>`<button class="it" data-open="${esc(o.id)}"><b>${esc((o.cust&&o.cust.name)||fPhone(o.cust&&o.cust.phone))}</b><span class="chip ${Date.now()-o.ts>3*864e5?'bad':'warn'}">${fDate(o.ts)}</span><span class="t"><span class="mono">${esc(o.no||'')}</span><span>${esc(itemsTxt(o))}</span></span></button>`).join('')}</div>`
+  :`<p class="small muted" style="margin:0">Semua order dah ada tracking 👍</p>`}</section>
+ <div class="dtiles">
+  ${tile('t1',I.kerja,'Jualan hari ini',hTd,'botol keluar')}
+  ${tile('t2',I.retail,'Jualan bulan ini',hMon,'botol keluar')}
+  ${tile('t3',I.stok,'Baki stok',bk,low?'stok rendah!':'botol di tangan')}
+  ${tile('t4',I.order,'Order hari ini',savedToday,'order WhatsApp')}
+ </div>
+ <section class="card dcard"><h2 class="dh2">Nak buat apa hari ni?</h2><div class="dacts">
+  ${act('data-go="order"',I.order,'Order WhatsApp → SPX','Key in order, jana fail SPX','')}
+  ${act('data-go="tracking"',I.tracking,'Import tracking dari SPX',noTrk.length?noTrk.length+' order belum ada tracking':'Semua order ada tracking',noTrk.length?`<span class="chip warn">${noTrk.length}</span>`:'')}
+  ${act('data-go="stok"',I.stok,'Rekod stok & jualan','Stok masuk, retail, TikTok, pulangan','')}
+  ${act(`href="${esc(portal)}" target="_blank" rel="noopener"`,I.copy,'Portal Semak Tracking','Link untuk customer · auto terkini','')}
+ </div></section>`}
 /* HQ = HQ retail + HQ's own TikTok/Shopee; Leader = leader retail + named leaders' TikTok/Shopee */
 const split=T=>{const hq=T.people.HQ||{tiktok:0,shopee:0},plat=T.tiktok+T.shopee,hqPlat=hq.tiktok+hq.shopee;return {hq:T.retail+hqPlat,agent:T.agent,leader:T.leader+plat-hqPlat}};
 function todayBoxes(T,lab='hari ni'){const p=split(T);
@@ -463,10 +471,9 @@ async function buildCode(){const c=cfg();if(!LOGO)LOGO=await logoData();const sa
  PCODE='WMETRK1:'+btoa(unescape(encodeURIComponent(JSON.stringify({v:1,biz:{name:c.bizName,wa:c.bizPhone?waNum(c.bizPhone):'',logo:LOGO},upd:Date.now(),salt,rows}))));PN=n}
 function refreshCode(){clearTimeout(codeT);codeT=setTimeout(()=>buildCode().catch(console.error),400)}
 function pendingSync(){const g=N(cfg().portalAt);return orders().filter(o=>N(o.updated||o.ts)>g).length}
-function syncCard(){const p=pendingSync(),c=cfg();
- return `<section class="card"><div class="ch"><h2>${p?p+' perubahan belum dihantar ke portal':'Portal customer dah terkini'}</h2><span class="chip ${p?'warn':'ok'}">${p?'Belum':'Siap'}</span></div>
- ${p?`<ol class="how"><li>Tekan <b>Salin kod portal</b>.</li><li>Buka portal, tekan <b>Kemas kini data</b>.</li><li>Tampal kod, tekan <b>Terbitkan kemas kini</b>.</li></ol>
- <div class="row"><button class="btn pri" data-act="copycode">${I.copy}Salin kod portal</button>${c.portalUrl?`<a class="btn" href="${esc(c.portalUrl)}" target="_blank" rel="noopener">Buka portal</a>`:`<a class="btn" href="#tetapan">Letak link portal</a>`}</div>`:''}</section>`}
+function syncCard(){const u=new URL('semak/',location.href).href;
+ return `<section class="card"><div class="ch"><h2>Portal customer</h2><span class="chip ok">Auto</span></div><p class="small muted" style="margin:0">Customer semak status dan tracking sendiri guna no telefon. Portal ini terus guna data terkini, tak perlu salin kod lagi.</p>
+ <div class="row"><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Buka portal</a><button class="btn" data-act="copyportal">${I.copy}Salin link portal</button></div></section>`}
 async function copyCode(){if(!PCODE)await buildCode();const ok=await copy(PCODE,'Kod disalin ('+PN+' order). Tampal di portal.');if(!ok)return;try{await setCfg({portalAt:Date.now()})}catch(e){fail(e)}}
 
 /* ================= TETAPAN (owner) ================= */
@@ -706,7 +713,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.nodel){DEL=null;paint();return}
  if(t.dataset.del){const id=t.dataset.del,col=t.dataset.col==='masuk'?'masuk':'stok';DEL=null;delDoc(col,id).then(()=>{toast('Rekod dipadam');paint()}).catch(fail);return}
  const a=t.dataset.act;
- ({login:doLogin,logout:doLogout,menu:()=>setMenu(!document.body.classList.contains('mopen')),menuclose:()=>setMenu(false),
+ ({copyportal:()=>copy(new URL('semak/',location.href).href,'Link portal disalin'),login:doLogin,logout:doLogout,menu:()=>setMenu(!document.body.classList.contains('mopen')),menuclose:()=>setMenu(false),
   close:()=>{SH=null;M=null;delete $('#modal').dataset.keep;renderModal();if(later){later=false;paint()}},
   'save-masuk':()=>saveSheet('masuk'),'save-retail':()=>saveSheet('retail'),'save-pulangan':()=>saveSheet('pulangan'),'save-tiktok':()=>saveSheet('tiktok'),'save-laras':()=>saveSheet('laras'),
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,

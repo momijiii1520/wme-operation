@@ -206,3 +206,32 @@ body.staff{padding-bottom:28px}body.staff #toast{bottom:28px}
 .tabs .dme{padding:8px 14px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 html{background:var(--bg)}
+
+/* ===== Hari Ni dashboard ===== */
+.hero{position:relative;background:var(--gold-soft);border-radius:22px 22px 0 0;padding:20px 20px 30px;margin-bottom:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:-12px;height:13px;background:radial-gradient(circle at 12px 0,var(--gold-soft) 12px,transparent 12.5px) 0 0/24px 13px repeat-x}
+.hero .hd{background:var(--surface);border-radius:10px;padding:5px 12px;font-size:.82rem;font-weight:600}
+.hero h1{color:var(--leaf);font-size:1.55rem;margin:4px 0 0}
+.hero p{margin:0;color:var(--muted)}
+.dcard{border-radius:20px}
+.dh2{font:600 1.2rem/1.2 var(--f-d);color:var(--leaf);letter-spacing:.02em}
+.dlink{border:0;background:color-mix(in srgb,var(--leaf) 10%,transparent);color:var(--leaf);font-weight:700;font-size:.85rem;padding:7px 12px;border-radius:10px;cursor:pointer}
+.dtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:760px){.dtiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.dt{border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:2px;min-height:132px}
+.dt .di{width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--surface) 80%,transparent);display:grid;place-items:center;margin-bottom:auto}
+.dt .di svg{width:21px;height:21px}
+.dt .dl{font-size:.84rem;color:var(--muted);margin-top:12px}
+.dt b{font-size:1.75rem;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--fg)}
+.dt .ds{font-size:.76rem;color:var(--muted)}
+.dt.t1{background:var(--bad-soft)}.dt.t1 .di{color:var(--bad)}
+.dt.t2{background:var(--gold-soft)}.dt.t2 .di{color:var(--gold)}
+.dt.t3{background:var(--info-soft)}.dt.t3 .di{color:var(--info)}
+.dt.t4{background:var(--ok-soft)}.dt.t4 .di{color:var(--ok)}
+.dacts{display:flex;flex-direction:column;gap:10px}
+.da{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:12px;text-align:left;color:var(--fg);text-decoration:none;cursor:pointer;width:100%;font:inherit}
+.da:hover{border-color:var(--leaf)}
+.da .di{width:44px;height:44px;border-radius:12px;background:var(--surface-2);color:var(--leaf);display:grid;place-items:center;flex:none}
+.da .di svg{width:22px;height:22px}
+.da .dw{flex:1;display:flex;flex-direction:column;min-width:0}.da .dw span{font-size:.82rem;color:var(--muted)}
+.da .dar{color:var(--muted);font-size:1.4rem;line-height:1}
