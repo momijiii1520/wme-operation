@@ -35,6 +35,7 @@ const I={
  retail:ic('<path d="M4 9h16l-1.5 11h-13z"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/>'),
  pulang:ic('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
  cam:ic('<path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/>'),
+ borang:ic('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3"/><path d="M8.5 11h7M8.5 15h4.5"/>'),
  customer:ic('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>'),
  wa:ic('<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.3 2.2 2.3 4.2 4.5 4.5l1.2-1.3 2 .9-.4 1.6c-3.8.4-8.2-4-7.8-7.8l1.6-.4.9 2z"/>'),
  copy:ic('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
@@ -152,21 +153,21 @@ let rq=false,later=false;
 const typing=()=>{const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='file'};
 function draw(){if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;if(typing()){later=true;return}paint()})}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(later&&!typing()){later=false;paint()}},150));
-const VIEWS=[['kerja','Hari Ni'],['order','Order'],['tracking','Tracking'],['customer','Customer'],['stok','Stok'],['tetapan','Tetapan']];
+const VIEWS=[['kerja','Hari Ni'],['order','Order'],['borang','Borang'],['tracking','Tracking'],['customer','Customer'],['stok','Stok'],['tetapan','Tetapan']];
 /* Admin Order (role 'order') sees only the Order and Tracking pages */
-const ORDER_VIEWS=['order','tracking'];
+const ORDER_VIEWS=['order','borang','tracking'];
 const myViews=()=>role==='order'?VIEWS.filter(v=>ORDER_VIEWS.includes(v[0])):VIEWS;
 function route(){const h=location.hash.slice(1);view=myViews().some(v=>v[0]===h)?h:(role==='order'?'order':'kerja');paint();scrollTo(0,0)}
 addEventListener('hashchange',route);
 /* ---------- drawer menu: logo header + grouped items with coloured icon tiles ---------- */
-const DGROUPS=[['Utama',['kerja','order','tracking']],['Analisis',['customer']],['Stok',['stok']],['Tetapan',['tetapan']]];
+const DGROUPS=[['Utama',['kerja','order','borang','tracking']],['Analisis',['customer']],['Stok',['stok']],['Tetapan',['tetapan']]];
 function drawerHTML(){const mine=myViews().map(v=>v[0]),lab=Object.fromEntries(VIEWS);
  const d='M0 24V12C26 4 52 18 90 11C128 4 156 16 196 9C236 2 266 15 300 8V24Z';
  return `<div class="dh"><button class="dx" data-act="menuclose" aria-label="Tutup menu">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}</button>
   <span class="dsp1" aria-hidden="true">✦</span><span class="dsp2" aria-hidden="true">✦</span><span class="dsp3" aria-hidden="true">★</span>
   <div class="dlogo"><img src="icons/icon-192.png" alt=""></div><b>Warisan Maktok Empire</b><small>Operation Hub</small>
   <svg class="dwave" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg></div>
- <div class="dbody">${DGROUPS.map(([g,ks])=>{const L=ks.filter(k=>mine.includes(k));return L.length?`<div class="dg">${g}</div>`+L.map(k=>`<button class="di-${k} ${view===k?'on':''}" data-go="${k}" ${view===k?'aria-current="page"':''}><span class="dic">${I[k]}</span>${lab[k]}</button>`).join(''):''}).join('')}
+ <div class="dbody">${DGROUPS.map(([g,ks])=>{const L=ks.filter(k=>mine.includes(k));return L.length?`<div class="dg">${g}</div>`+L.map(k=>`<button class="di-${k} ${view===k?'on':''}" data-go="${k}" ${view===k?'aria-current="page"':''}><span class="dic">${I[k]}</span>${lab[k]}${k==='borang'&&EO.count()?`<span class="dbadge">${EO.count()}</span>`:''}</button>`).join(''):''}).join('')}
  <div class="dsp"></div><div class="dme small muted">${esc(user&&user.email||'')}</div><button class="dout" data-act="logout"><span class="dic">${ic('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>')}</span>Log keluar</button>
  <a class="dcred" href="https://aleeyaa-studio.github.io/" target="_blank" rel="noopener"><span>Dibangunkan oleh</span><img src="icons/aleeyaa-studio.png" alt="Aleeyaa Studio" width="120" height="53"></a></div>`}
 function chrome(){const c=cfg(),st=staffView();
@@ -183,6 +184,7 @@ function paint(){chrome();const v=$('#view');
  let cur=staffView()?'aimy':view;if(role==='order'&&!ORDER_VIEWS.includes(cur))cur='order';
  v.classList.toggle('wide',cur==='order');
  if(cur==='order'){if(!$('#eo-root')){v.innerHTML=EO.view();EO.mount()}else EO.tally()}
+ else if(cur==='borang'){v.innerHTML=EO.page();EO.inbox()}
  else v.innerHTML=({kerja:vKerja,tracking:vTracking,stok:()=>vStok(true),customer:vCustomer,tetapan:vTetapan,aimy:()=>vStok(false)}[cur]||vKerja)();
  renderModal()}
 
@@ -720,7 +722,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  const dupeMap=()=>{const d={};rows.forEach(r=>{const p=np(r.phone);if(p)d[p]=(d[p]||0)+1});return d};
  function view(){return `<div class="eo stack" id="eo-root">${localHint()}
   <div class="head"><div><h1>Order WhatsApp ke SPX</h1><p>Paste, semak, simpan dan muat turun Excel</p></div></div>
-  <section class="card bx" id="eo-bx" hidden></section>
+  <a class="bxban" id="eo-bn" href="#borang" hidden></a>
   <div class="eo-top">
    <section class="card"><div class="ch"><h2>1. Paste mesej order</h2><button class="btn sm" type="button" data-eo="clear">Kosongkan</button></div>
     <div class="hint warn" id="eo-sample">Ini contoh rekaan. Kosongkan dan paste order sebenar dari WhatsApp.</div>
@@ -738,7 +740,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
    <div class="tbox"><table><thead><tr><th>#</th><th>Status</th><th>Nama</th><th>Telefon</th><th>Alamat</th><th>Poskod</th><th>Minyak</th><th>Habbatus</th><th>Negeri ikut poskod</th><th></th></tr></thead><tbody id="eo-tb"></tbody></table></div></section>
  </div>`}
  function mount(){root=$('#eo-root');
-  if(text===null){let d=null;try{d=localStorage.getItem(DK)}catch(e){}text=d||SAMPLE;rows=parse(text)}
+  if(text===null){let d=null;try{d=localStorage.getItem(DK)}catch(e){}text=d||SAMPLE;rows=[...parse(text),...rows.filter(r=>r.bid)]}
   $('#eo-paste').value=text;$('#eo-sample').hidden=text!==SAMPLE;
   root.addEventListener('input',onInput);root.addEventListener('click',onClick);root.addEventListener('focusout',onBlur);table()}
  function table(){const tb=$('#eo-tb');if(!tb)return;
@@ -761,7 +763,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
    const sp=stateOf(r.pc);tr.querySelector('.rg').innerHTML=sp?`<span class="chip ${east(r.pc)?'east':'ok'}">${sp}</span>`:'<span class="small muted">–</span>'});
   const set=(id,v)=>{const el=$('#'+id);if(el)el.textContent=v};
   set('eo-ready',ready);set('eo-b1',b1);set('eo-b2',b2);set('eo-warn',w);set('eo-err',e);
-  const en=Object.entries(ea);inbox();set('eo-east',(en.length?`Sabah/Sarawak/Labuan: ${en.map(([k,v])=>v+' '+k).join(', ')}. Pastikan customer bayar postage RM15.`:'Semua order sedia dalam Semenanjung (postage RM8).'))}
+  const en=Object.entries(ea);banner();set('eo-east',(en.length?`Sabah/Sarawak/Labuan: ${en.map(([k,v])=>v+' '+k).join(', ')}. Pastikan customer bayar postage RM15.`:'Semua order sedia dalam Semenanjung (postage RM8).'))}
  /* orders sent from the public form (borang) wait here until moved into the table */
  let BDEL=null;const VIA={leader:'Leader',agent:'Agent'};
  const bList=()=>{const inT=new Set(rows.map(r=>r.bid).filter(Boolean));return Object.entries(S.borang||{}).map(([id,b])=>({id,...b})).filter(b=>!inT.has(b.id)).sort((a,b)=>(a.ts||0)-(b.ts||0))};
@@ -784,9 +786,15 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
   const B=S.config.borang||{},P={...(B.p||{})};if(Object.values(P).some(x=>String(x.by).toLowerCase()===by.toLowerCase()))return toast(`${by} dah ada link.`);
   const k=rkey();P[k]={by,via:via==='agent'?'agent':'leader',ts:Date.now()};PN='';copy(bLink(k),`Link ${by} dibuat dan disalin`);saveLinks({p:P})}
  async function saveLinks(d,msg){const B=S.config.borang||{};try{await setDoc('config','borang',{...B,...d,updated:Date.now()});if(msg)toast(msg)}catch(e){fail(e)}inbox()}
- function inbox(){const el=$('#eo-bx');if(!el)return;const L=bList(),K=links();el.hidden=!L.length&&!K;if(el.hidden)return;
-  el.innerHTML=`<div class="ch"><h2>📝 Order dari borang${L.length?` <span class="chip info">${L.length}</span>`:''}</h2>${L.length?`<button class="btn sm pri" type="button" data-eo="ball">Masuk semua ke jadual</button>`:''}</div>${K}
-  ${L.length?`<p class="small muted" style="margin:0">Tekan <b>Masuk jadual</b>, kemudian simpan & muat turun Excel SPX macam biasa.</p>`:`<p class="small muted" style="margin:0">Belum ada order baru dari borang.</p>`}
+ function banner(){const el=$('#eo-bn');if(!el)return;const n=bList().length;el.hidden=!n;if(n)el.innerHTML=`📝 <b>${n} order baru dari borang</b><span>Lihat →</span>`}
+ const count=()=>bList().length;
+ function page(){return `<div class="stack" id="bg-root"><div class="head"><div><h1>Borang Order</h1><p>Order yang customer, leader & agent isi sendiri</p></div></div>
+  <div class="bgwait" id="bg-wait"></div><section class="card bx" id="eo-bx"></section><section class="card bx" id="bg-links"></section></div>`}
+ function inbox(){const el=$('#eo-bx');if(!el)return;const L=bList(),K=links(),lk=$('#bg-links');
+  const inT=rows.filter(r=>r.bid&&!r.saved).length,w=$('#bg-wait');if(w)w.innerHTML=inT?`<a class="bxban ok" href="#order">✅ <b>${inT} order borang dah dalam jadual Order</b><span>Buka Order & Excel →</span></a>`:'';
+  if(lk){lk.hidden=!K;lk.innerHTML=K?`<div class="ch"><h2>🔗 Link borang</h2></div>${K}`:''}
+  el.innerHTML=`<div class="ch"><h2>📥 Order baru${L.length?` <span class="chip info">${L.length}</span>`:''}</h2>${L.length?`<button class="btn sm pri" type="button" data-eo="ball">Masuk semua ke jadual</button>`:''}</div>
+  ${L.length?`<p class="small muted" style="margin:0">Tekan <b>Masuk jadual</b>, kemudian buka tab Order untuk simpan & muat turun Excel SPX.</p>`:`<p class="small muted" style="margin:0">Belum ada order baru dari borang. 🌸</p>`}
   <div class="bxl">${L.map(b=>`<div class="bxi"><div class="bxt"><b>${esc(b.name)}</b><span class="chip">${N(b.qty)} botol</span>${VIA[b.via]?`<span class="chip info">${VIA[b.via]}: ${esc(b.by)}</span>`:''}</div>
    <div class="small mono">${esc(b.phone)}</div><div class="small muted">${esc(b.addr)}</div><div class="small muted">${fDate(b.ts)} ${fTime(b.ts)}</div>
    <div class="row">${BDEL===b.id?`<span class="small">Buang order ni?</span><button class="btn sm" type="button" data-eo="bno">Tak</button><button class="btn sm danger" type="button" data-eo="bdel" data-b="${esc(b.id)}">Ya, buang</button>`:`<button class="btn sm pri" type="button" data-eo="bin" data-b="${esc(b.id)}">Masuk jadual</button><button class="btn sm" type="button" data-eo="bask" data-b="${esc(b.id)}">Buang</button>`}</div></div>`).join('')}</div>`}
@@ -804,7 +812,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  function onClick(e){const b=e.target.closest('[data-eo]');if(!b)return;const a=b.dataset.eo;
   if(a==='clear'){text='';try{localStorage.setItem(DK,'')}catch(x){}const p=$('#eo-paste');p.value='';$('#eo-sample').hidden=true;rows=[];table();p.focus();return}
   if(a==='del'){const r=rowOf(b);rows=rows.filter(x=>x!==r);table();return}
-  if(a==='bin'||a==='ball'){const L=a==='ball'?bList():bList().filter(x=>x.id===b.dataset.b);rows.push(...L.map(bRow));BDEL=null;table();toast(`${L.length} order dari borang masuk jadual`);return}
+  if(a==='bin'||a==='ball'){const L=a==='ball'?bList():bList().filter(x=>x.id===b.dataset.b);rows.push(...L.map(bRow));BDEL=null;table();inbox();toast(`${L.length} order masuk jadual Order`);return}
   if(a==='lnew'){saveLinks({lk:rkey()},'Link leader baru dibuat. Link lama dah tak boleh guna.');return}
   if(a==='cnew'){const k=rkey();copy(bLink(k),'Link customer hari ni disalin');saveLinks({ck:k,cday:myDay()});return}
   if(a==='coff'){saveLinks({ck:'',cday:''},'Link customer ditutup');return}
@@ -843,7 +851,10 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
   ok.forEach(r=>{const k=qn(r.qty)*1000+qn(r.qty2);(by[k]=by[k]||{l:comboOf(r),n:0}).n++});
   const t1=ok.reduce((s,r)=>s+qn(r.qty),0),t2=ok.reduce((s,r)=>s+qn(r.qty2),0);
   copy(`WAYBILL ${new Date().toLocaleDateString('ms-MY')}\n\n${Object.keys(by).map(Number).sort((a,b)=>a-b).map(k=>`${by[k].l} : ${by[k].n} waybill`).join('\n')}\n\nJumlah: ${ok.length} waybill, ${t1} botol minyak${t2?`, ${t2} habbatus`:''}`,'Nota waybill disalin. Paste di bawah PDF dalam group.')}
- return{view,mount,tally,_t:{parse,check,allRows,ready,rows:()=>rows,saveOrders}};
+ document.addEventListener('click',e=>{if(e.target.closest('#bg-root'))onClick(e)});
+ document.addEventListener('input',e=>{if(e.target.closest('#bg-root'))onInput(e)});
+ document.addEventListener('change',e=>{if(e.target.closest('#bg-root')&&e.target.id==='bxv')PV=e.target.value});
+ return{view,mount,tally,page,inbox,count,_t:{parse,check,allRows,ready,rows:()=>rows,saveOrders}};
 })();
 
 /* ================= copy & toast ================= */

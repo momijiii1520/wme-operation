@@ -375,3 +375,12 @@ body{margin:0}
 .bxpa .i{min-width:0;padding:8px 10px}
 .bxpa{grid-template-columns:1fr auto}
 .bxpa #bxn{grid-column:1/-1}
+/* Borang tab + slim banner on Order */
+.bxban{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;background:var(--gold-soft);color:var(--fg);border-radius:16px;padding:12px 14px;text-decoration:none;border:1px solid var(--line)}
+.bxban span{font-weight:700;color:var(--leaf)}
+.bxban.ok{background:#E3F2E8;border-color:#BFDDC9}
+.bgwait:empty{display:none}
+.tabs .di-borang .dic{background:var(--gold-soft);color:var(--gold)}
+.tabs .dbadge{margin-left:auto;background:var(--leaf);color:var(--on-leaf);border-radius:999px;font-size:.75rem;font-weight:700;padding:1px 8px;min-width:22px;text-align:center}
+.tabs .on .dbadge{background:var(--on-leaf);color:var(--leaf)}
+@media (prefers-color-scheme: dark){.bxban.ok{background:#173322;border-color:#24503a}}
