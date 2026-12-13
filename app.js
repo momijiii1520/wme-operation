@@ -55,7 +55,7 @@ function smartCount(str){let s=String(str||'').toLowerCase(),b=0,w=0;
  s=s.replace(/(\d+)\s*(?:botol|btl|b)?\s*[x×*]\s*(\d+)/g,(_,a,c)=>{b+=(+a)*(+c);w+=+c;return ' '});
  (s.match(/\d+/g)||[]).forEach(n=>{b+=+n;w+=1});return{b,w}}
 const ITEM={m:'Minyak',h:'Habbatus'};
-let S={orders:{},stok:{},masuk:{},config:{}},db=null,user=null,assets=null,dl,role='loading',asStaff=false,view='kerja';
+let S={orders:{},stok:{},masuk:{},config:{},borang:{}},db=null,user=null,assets=null,dl,role='loading',asStaff=false,view='kerja';
 const loaded={},errs={};
 const cfg=()=>{const c=S.config.main||{},it=c.items||{};return{...DEF,...c,items:{m:{...DEF.items.m,...(it.m||{})},h:{...DEF.items.h,...(it.h||{})}}}};
 const orders=()=>Object.entries(S.orders).map(([id,o])=>({id,...o})).sort((a,b)=>(b.ts||0)-(a.ts||0));
@@ -105,7 +105,7 @@ async function startSession(){
  const {data:p,error}=await SB.from('profiles').select('role,name').eq('user_id',user.id).maybeSingle();
  if(error||!p){NOPROF=true;role='none';draw();return}
  ME=p;NOPROF=false;db=makeDb();role=p.role==='owner'?'owner':p.role==='order'?'order':'staff';assets=role==='owner';
- if(role==='owner'||role==='order'){sub('orders');sub('config')}
+ if(role==='owner'||role==='order'){sub('orders');sub('config');sub('borang')}
  if(role!=='order'){sub('stok');sub('masuk')}
  if(role==='order'&&!ORDER_VIEWS.includes(view))location.hash='order';
  draw();
@@ -495,7 +495,7 @@ async function returnStock(){}
 function orderSheet(){const o=S.orders[M.id];if(!o){M=null;return''}
  const E=M.e||(M.e={phone:(o.cust&&o.cust.phone)||'',name:(o.cust&&o.cust.name)||'',trk:o.tracking||''});
  return `<div class="ov" data-close="1"><div class="sheet" role="dialog" aria-modal="true" aria-label="Order"><div class="ch"><div><h2>${esc(o.cust&&o.cust.name||'Order')}</h2><span class="small muted mono">${esc(o.no||M.id)} · ${fDate(o.ts)}</span></div><button class="btn sm" data-act="close">Tutup</button></div>
- <div class="row"><span class="chip ${stTone(o.status)}">${SL[o.status]||o.status}</span><span class="chip">${esc(itemsTxt(o))}</span>${o.src?`<span class="chip">${{wa:'Dari WhatsApp',spx:'Dari import SPX',scan:'Imbas manual',lama:'Data lama'}[o.src]||o.src}</span>`:''}</div>
+ <div class="row"><span class="chip ${stTone(o.status)}">${SL[o.status]||o.status}</span><span class="chip">${esc(itemsTxt(o))}</span>${o.src?`<span class="chip">${o.borang?'📝 Dari borang':{wa:'Dari WhatsApp',spx:'Dari import SPX',scan:'Imbas manual',lama:'Data lama'}[o.src]||o.src}</span>`:''}${o.borang&&o.by?`<span class="chip info">${o.via==='agent'?'Agent':'Leader'}: ${esc(o.by)}</span>`:''}</div>
  <div class="g2"><label class="f">No telefon<input class="i big" data-e="phone" inputmode="tel" value="${esc(E.phone)}"></label><label class="f">Nama<input class="i" data-e="name" value="${esc(E.name)}"></label></div>
  <label class="f">No tracking SPX<input class="i big" data-e="trk" value="${esc(E.trk)}"></label>
  ${o.cust&&o.cust.addr?`<p class="small muted" style="margin:0">Alamat: ${esc(o.cust.addr)}</p>`:''}
@@ -720,6 +720,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  const dupeMap=()=>{const d={};rows.forEach(r=>{const p=np(r.phone);if(p)d[p]=(d[p]||0)+1});return d};
  function view(){return `<div class="eo stack" id="eo-root">${localHint()}
   <div class="head"><div><h1>Order WhatsApp ke SPX</h1><p>Paste, semak, simpan dan muat turun Excel</p></div></div>
+  <section class="card bx" id="eo-bx" hidden></section>
   <div class="eo-top">
    <section class="card"><div class="ch"><h2>1. Paste mesej order</h2><button class="btn sm" type="button" data-eo="clear">Kosongkan</button></div>
     <div class="hint warn" id="eo-sample">Ini contoh rekaan. Kosongkan dan paste order sebenar dari WhatsApp.</div>
@@ -756,14 +757,32 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
   rows.forEach(r=>{const iss=check(r,d),s=statusOf(iss);r._st=s;
    if(s==="err")e++;else{ready++;b1+=qn(r.qty);b2+=qn(r.qty2);if(s==="warn")w++;if(east(r.pc)){const k=stateOf(r.pc);ea[k]=(ea[k]||0)+1}}
    const tr=root&&root.querySelector(`tr[data-id="${r.id}"]`);if(!tr)return;
-   tr.querySelector('.st').innerHTML=`<span class="chip ${s}">${{ok:'Sedia',warn:'Semak',err:'Rosak'}[s]}</span>${r.saved?' <span class="chip info">Disimpan</span>':''}`+(iss.length?`<ul class="issues">${iss.map(x=>`<li class="${x[0]}">${esc(x[1])}</li>`).join('')}</ul>`:'');
+   tr.querySelector('.st').innerHTML=`<span class="chip ${s}">${{ok:'Sedia',warn:'Semak',err:'Rosak'}[s]}</span>${r.bid?` <span class="chip">📝 Borang${r.by?' · '+esc(r.by):''}</span>`:''}${r.saved?' <span class="chip info">Disimpan</span>':''}`+(iss.length?`<ul class="issues">${iss.map(x=>`<li class="${x[0]}">${esc(x[1])}</li>`).join('')}</ul>`:'');
    const sp=stateOf(r.pc);tr.querySelector('.rg').innerHTML=sp?`<span class="chip ${east(r.pc)?'east':'ok'}">${sp}</span>`:'<span class="small muted">–</span>'});
   const set=(id,v)=>{const el=$('#'+id);if(el)el.textContent=v};
   set('eo-ready',ready);set('eo-b1',b1);set('eo-b2',b2);set('eo-warn',w);set('eo-err',e);
-  const en=Object.entries(ea);set('eo-east',(en.length?`Sabah/Sarawak/Labuan: ${en.map(([k,v])=>v+' '+k).join(', ')}. Pastikan customer bayar postage RM15.`:'Semua order sedia dalam Semenanjung (postage RM8).'))}
+  const en=Object.entries(ea);inbox();set('eo-east',(en.length?`Sabah/Sarawak/Labuan: ${en.map(([k,v])=>v+' '+k).join(', ')}. Pastikan customer bayar postage RM15.`:'Semua order sedia dalam Semenanjung (postage RM8).'))}
+ /* orders sent from the public form (borang) wait here until moved into the table */
+ let BDEL=null;const VIA={leader:'Leader',agent:'Agent'};
+ const bList=()=>{const inT=new Set(rows.map(r=>r.bid).filter(Boolean));return Object.entries(S.borang||{}).map(([id,b])=>({id,...b})).filter(b=>!inT.has(b.id)).sort((a,b)=>(a.ts||0)-(b.ts||0))};
+ /* secret form links: leader link stays until changed; customer link only works on the Malaysian day it was made */
+ const myDay=()=>new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
+ const rkey=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',v=crypto.getRandomValues(new Uint8Array(24));return Array.from(v,x=>a[x%a.length]).join('')};
+ const bLink=k=>PORTAL+'order/#'+k;
+ function links(){if(!isOwnerView())return'';const B=S.config.borang||{},cOn=B.ck&&B.cday===myDay();
+  return `<div class="bxk"><div class="bxr"><div><b>👑 Link leader & agent</b><span class="small muted">${B.lk?'Kekal sampai kau tukar':'Belum ada'}</span></div><div class="row">${B.lk?`<button class="btn sm pri" type="button" data-eo="lcopy">${I.copy}Salin</button><button class="btn sm" type="button" data-eo="lnew">Tukar link</button>`:`<button class="btn sm pri" type="button" data-eo="lnew">Buat link</button>`}</div></div>
+   <div class="bxr"><div><b>🛍️ Link customer</b><span class="small muted">${cOn?'Aktif hari ni, tamat 12 malam':'Tiada link aktif hari ni'}</span></div><div class="row">${cOn?`<button class="btn sm pri" type="button" data-eo="ccopy">${I.copy}Salin</button><button class="btn sm" type="button" data-eo="coff">Tutup</button>`:`<button class="btn sm pri" type="button" data-eo="cnew">Buat link hari ni</button>`}</div></div></div>`}
+ async function saveLinks(d,msg){const B=S.config.borang||{};try{await setDoc('config','borang',{...B,...d,updated:Date.now()});if(msg)toast(msg)}catch(e){fail(e)}inbox()}
+ function inbox(){const el=$('#eo-bx');if(!el)return;const L=bList(),K=links();el.hidden=!L.length&&!K;if(el.hidden)return;
+  el.innerHTML=`<div class="ch"><h2>📝 Order dari borang${L.length?` <span class="chip info">${L.length}</span>`:''}</h2>${L.length?`<button class="btn sm pri" type="button" data-eo="ball">Masuk semua ke jadual</button>`:''}</div>${K}
+  ${L.length?`<p class="small muted" style="margin:0">Tekan <b>Masuk jadual</b>, kemudian simpan & muat turun Excel SPX macam biasa.</p>`:`<p class="small muted" style="margin:0">Belum ada order baru dari borang.</p>`}
+  <div class="bxl">${L.map(b=>`<div class="bxi"><div class="bxt"><b>${esc(b.name)}</b><span class="chip">${N(b.qty)} botol</span>${VIA[b.via]?`<span class="chip info">${VIA[b.via]}: ${esc(b.by)}</span>`:''}</div>
+   <div class="small mono">${esc(b.phone)}</div><div class="small muted">${esc(b.addr)}</div><div class="small muted">${fDate(b.ts)} ${fTime(b.ts)}</div>
+   <div class="row">${BDEL===b.id?`<span class="small">Buang order ni?</span><button class="btn sm" type="button" data-eo="bno">Tak</button><button class="btn sm danger" type="button" data-eo="bdel" data-b="${esc(b.id)}">Ya, buang</button>`:`<button class="btn sm pri" type="button" data-eo="bin" data-b="${esc(b.id)}">Masuk jadual</button><button class="btn sm" type="button" data-eo="bask" data-b="${esc(b.id)}">Buang</button>`}</div></div>`).join('')}</div>`}
+ const bRow=b=>({id:'b-'+b.id,bid:b.id,name:b.name||'',phone:np(b.phone||''),addr:b.addr||'',pc:postcodeOf(b.addr||''),pcAuto:true,qty:String(N(b.qty)||''),qty2:'',via:b.via||'',by:b.by||''});
  const rowOf=el=>{const tr=el.closest('tr');return tr&&rows.find(x=>x.id===tr.dataset.id)};
  function onInput(e){const t=e.target;
-  if(t.id==='eo-paste'){text=t.value;$('#eo-sample').hidden=text!==SAMPLE;try{localStorage.setItem(DK,text)}catch(x){}clearTimeout(tmr);tmr=setTimeout(()=>{rows=parse(text);table()},250);return}
+  if(t.id==='eo-paste'){text=t.value;$('#eo-sample').hidden=text!==SAMPLE;try{localStorage.setItem(DK,text)}catch(x){}clearTimeout(tmr);tmr=setTimeout(()=>{rows=[...parse(text),...rows.filter(r=>r.bid)];table()},250);return}
   const k=t.dataset.k;if(!k)return;const r=rowOf(t);if(!r)return;
   r[k]=t.value;
   if(k==='pc')r.pcAuto=false;
@@ -773,6 +792,13 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  function onClick(e){const b=e.target.closest('[data-eo]');if(!b)return;const a=b.dataset.eo;
   if(a==='clear'){text='';try{localStorage.setItem(DK,'')}catch(x){}const p=$('#eo-paste');p.value='';$('#eo-sample').hidden=true;rows=[];table();p.focus();return}
   if(a==='del'){const r=rowOf(b);rows=rows.filter(x=>x!==r);table();return}
+  if(a==='bin'||a==='ball'){const L=a==='ball'?bList():bList().filter(x=>x.id===b.dataset.b);rows.push(...L.map(bRow));BDEL=null;table();toast(`${L.length} order dari borang masuk jadual`);return}
+  if(a==='lnew'){saveLinks({lk:rkey()},'Link leader baru dibuat. Link lama dah tak boleh guna.');return}
+  if(a==='cnew'){const k=rkey();saveLinks({ck:k,cday:myDay()}).then(()=>copy(bLink(k),'Link customer hari ni disalin'));return}
+  if(a==='coff'){saveLinks({ck:'',cday:''},'Link customer ditutup');return}
+  if(a==='lcopy'||a==='ccopy'){const B=S.config.borang||{};copy(bLink(a==='lcopy'?B.lk:B.ck),a==='lcopy'?'Link leader disalin':'Link customer disalin');return}
+  if(a==='bask'){BDEL=b.dataset.b;inbox();return}if(a==='bno'){BDEL=null;inbox();return}
+  if(a==='bdel'){const id=b.dataset.b;BDEL=null;delDoc('borang',id).then(()=>{toast('Order borang dibuang');tally()}).catch(fail);return}
   ({xlsx,tsv,note})[a]&&({xlsx,tsv,note})[a]()}
  const ready=()=>rows.filter(r=>r._st!=='err');
  const outPhone=p=>{const d=np(p),f=cfg().phoneFmt;return f==='60'?'6'+d:f==='bare'?d.replace(/^0/,''):d};
@@ -782,10 +808,10 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  async function saveOrders(list){if(role==='staff')return 0;const td=today(),it=IT();let n=0;
   const todo=list.filter(r=>!r.saved);
   const bad=await pool(todo,async r=>{const ph=np(r.phone),tot=qn(r.qty)+qn(r.qty2);
-   const dup=orders().find(o=>o.src==='wa'&&normPhone(o.cust&&o.cust.phone)===ph&&dayOf(o.ts)===td&&qtyOf(o)===tot);if(dup){r.saved=dup.id;return}
+   const dup=orders().find(o=>o.src==='wa'&&normPhone(o.cust&&o.cust.phone)===ph&&dayOf(o.ts)===td&&qtyOf(o)===tot);if(dup){r.saved=dup.id;if(r.bid)await delDoc('borang',r.bid).catch(()=>{});return}
    const no=genNo(),ts=Date.now(),items=[];if(qn(r.qty))items.push({k:'m',name:it.m.name,qty:qn(r.qty)});if(qn(r.qty2))items.push({k:'h',name:it.h.name,qty:qn(r.qty2)});
-   await setDoc('orders',no,{no,ts,src:'wa',cust:{name:r.name.trim(),phone:ph,addr:r.addr.trim(),pc:r.pc},qty:tot,items,status:'packing',courier:'SPX Express',tracking:'',hist:[{s:'packing',ts}],updated:ts});
-   r.saved=no;n++},6);
+   await setDoc('orders',no,{no,ts,src:'wa',cust:{name:r.name.trim(),phone:ph,addr:r.addr.trim(),pc:r.pc},qty:tot,items,status:'packing',courier:'SPX Express',tracking:'',hist:[{s:'packing',ts}],updated:ts,...(r.bid?{borang:true,via:r.via||'customer',by:r.by||''}:{})});
+   r.saved=no;n++;if(r.bid)await delDoc('borang',r.bid).catch(()=>{})},6);
   if(bad)toast(`${bad} order gagal disimpan. Tekan sekali lagi.`);return n}
  async function xlsx(){const ok=ready();if(!ok.length)return toast('Tiada order sedia.');
   toast('Menyimpan order…');let n=0;try{n=await saveOrders(ok)}catch(e){return fail(e)}tally();

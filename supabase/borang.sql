@@ -1,0 +1,83 @@
+-- WME Operation: public order form ("Borang Order").
+-- Customers, leaders and agents fill in name, address, phone and bottles. Each one lands in the app's
+-- Order page under "Order dari borang", waiting for the owner to accept it into the SPX table.
+-- Links: a leader link (fixed until changed) and a customer link that expires every midnight.
+-- Paste the whole file into Supabase > SQL Editor > Run. Safe to run more than once.
+--
+-- Security: the public (anon) can ONLY call borang_hantar() and borang_info().
+-- They cannot read, change or delete anything. Tables stay locked.
+
+-- 1. Allow a new collection 'borang' (pending form orders) in the docs table.
+alter table public.docs drop constraint if exists docs_col_check;
+alter table public.docs add constraint docs_col_check check (col in ('orders','stok','masuk','config','borang'));
+
+-- Admin Order role may see and clear pending form orders too (owner already can do everything).
+drop policy if exists "order read borang" on public.docs;
+create policy "order read borang" on public.docs for select to authenticated
+  using (public.my_role() = 'order' and col = 'borang');
+drop policy if exists "order delete borang" on public.docs;
+create policy "order delete borang" on public.docs for delete to authenticated
+  using (public.my_role() = 'order' and col = 'borang');
+
+-- 2. Send one order from the form. Returns {"ok":true} or {"ok":false,"e":"<reason>"}.
+-- Two secret links, made in the app (Order page > Link borang), kept in docs config/'borang':
+--   lk = leader link key (stays until the owner changes it), ck = customer link key valid only on day cday.
+create or replace function public.borang_jenis(p_key text) returns text
+language sql stable security definer set search_path = public as $$
+  select case
+    when length(coalesce(p_key,'')) < 16 then 'none'
+    when c.data->>'lk' = p_key then 'leader'
+    when c.data->>'ck' = p_key and c.data->>'cday' = to_char(now() at time zone 'Asia/Kuala_Lumpur', 'YYYY-MM-DD') then 'customer'
+    else 'none' end
+  from (select (select data from public.docs where col = 'config' and id = 'borang') as data) c
+$$;
+
+drop function if exists public.borang_hantar(text, text, text, integer, text, text);
+drop function if exists public.borang_info();
+create or replace function public.borang_hantar(p_key text, p_name text, p_phone text, p_addr text, p_qty integer, p_via text, p_by text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  jn text := public.borang_jenis(p_key);
+  nm text := left(regexp_replace(trim(coalesce(p_name, '')), '[[:cntrl:]]|\s+', ' ', 'g'), 80);
+  ad text := left(regexp_replace(trim(coalesce(p_addr, '')), '[[:cntrl:]]|\s+', ' ', 'g'), 300);
+  vi text := lower(coalesce(p_via, 'customer'));
+  bk text := left(regexp_replace(trim(coalesce(p_by, '')), '[[:cntrl:]]|\s+', ' ', 'g'), 60);
+  ph text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  ms bigint := (extract(epoch from now()) * 1000)::bigint;
+begin
+  if jn = 'none' then return '{"ok":false,"e":"link"}'; end if;
+  if jn = 'customer' then vi := 'customer'; elsif vi not in ('leader','agent') then vi := 'leader'; end if;
+  if ph like '60%' then ph := '0' || substr(ph, 3); elsif ph ~ '^1\d{8,9}$' then ph := '0' || ph; end if;
+  if length(nm) < 2 then return '{"ok":false,"e":"nama"}'; end if;
+  if ph !~ '^01\d{8,9}$' then return '{"ok":false,"e":"telefon"}'; end if;
+  if length(ad) < 15 or ad !~ '\d{5}' then return '{"ok":false,"e":"alamat"}'; end if;
+  if p_qty is null or p_qty < 1 or p_qty > 20 then return '{"ok":false,"e":"botol"}'; end if;
+  if vi <> 'customer' and length(bk) < 2 then return '{"ok":false,"e":"oleh"}'; end if;
+  if vi = 'customer' then bk := ''; end if;
+
+  -- anti-spam: same phone at most 3 forms in 10 minutes; at most 40 forms a minute overall; at most 500 waiting
+  if (select count(*) from public.docs where col = 'borang' and data->>'phone' = ph
+        and updated_at > now() - interval '10 minutes') >= 3 then return '{"ok":false,"e":"kerap"}'; end if;
+  if (select count(*) from public.docs where col = 'borang' and updated_at > now() - interval '1 minute') >= 40
+    then return '{"ok":false,"e":"sibuk"}'; end if;
+  if (select count(*) from public.docs where col = 'borang') >= 500 then return '{"ok":false,"e":"penuh"}'; end if;
+
+  insert into public.docs(col, id, data) values ('borang', 'b' || ms || '-' || substr(md5(random()::text), 1, 6),
+    jsonb_build_object('ts', ms, 'name', nm, 'phone', ph, 'addr', ad, 'qty', p_qty, 'via', vi, 'by', bk));
+  return '{"ok":true}';
+end $$;
+
+-- 3. What a link is: {"jenis":"leader"|"customer"|"none"}. Leader names (same list as Tetapan) only for the leader link.
+create or replace function public.borang_info(p_key text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('jenis', j, 'leaders', case when j = 'leader' then coalesce(
+    (select data->'names' from public.docs where col = 'stok' and id = 'cfg-leaders' and jsonb_typeof(data->'names') = 'array'),
+    '["Wahidah","Nadiah","Ain","Qusairi","Aliya","Shauqi","Atiq"]'::jsonb) else '[]'::jsonb end)
+  from (select public.borang_jenis(p_key) as j) x
+$$;
+
+revoke all on function public.borang_jenis(text) from public, anon, authenticated;
+revoke all on function public.borang_hantar(text, text, text, text, integer, text, text), public.borang_info(text) from public;
+grant execute on function public.borang_hantar(text, text, text, text, integer, text, text), public.borang_info(text) to anon, authenticated;
+
+select 'Borang order sedia' as status;
