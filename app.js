@@ -184,7 +184,7 @@ function paint(){chrome();const v=$('#view');
  v.classList.toggle('wide',cur==='order');
  if(cur==='order'){if(!$('#eo-root')){v.innerHTML=EO.view();EO.mount()}else EO.tally()}
  else v.innerHTML=({kerja:vKerja,tracking:vTracking,stok:()=>vStok(true),customer:vCustomer,tetapan:vTetapan,aimy:()=>vStok(false)}[cur]||vKerja)();
- renderModal();if(isOwnerView())refreshCode()}
+ renderModal()}
 
 function vNone(){if(NOPROF)return `<section class="card band login"><h1>Belum ada akses</h1><p class="muted" style="margin:0">Akaun ${esc(user&&user.email||'')} belum diberi akses. Minta owner tambah akaun ini.</p><button class="btn" data-act="logout">Log keluar</button></section>`;
  return `<section class="card band login"><h1>Log masuk</h1><p class="muted" style="margin:0">Guna email dan password yang owner beri.</p>
@@ -403,7 +403,7 @@ function vTracking(){
   if(!q)return true;return((o.cust&&o.cust.name)||'').toUpperCase().includes(q)||String(o.tracking||'').includes(q)||String(o.no||'').toUpperCase().includes(q)||(qd.length>=4&&normPhone(o.cust&&o.cust.phone).includes(qd))});
  return `${localHint()}<div class="head"><div><h1>Tracking</h1><p>${all.length} order dalam sistem</p></div></div>
  <p class="hint" style="margin:0">🚚 Order yang dah dipos akan ditanda <b>diterima</b> secara automatik selepas 7 hari.</p>
- ${impCard()}${syncCard()}
+ ${impCard()}
  <section class="card"><div class="ch"><h2>Semua order</h2></div>
   <input class="i" id="q" placeholder="Cari no telefon, nama atau tracking" value="${esc(Q)}">
   <div class="filters">${[['all','Semua'],['no','Belum tracking'+(cnt.no?' ('+cnt.no+')':'')],['shipped','Dipos'],['delivered','Diterima']].map(([k,l])=>`<button class="btn sm ${FL===k?'pri':''}" data-fl="${k}">${l}</button>`).join('')}</div>
