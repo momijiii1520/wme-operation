@@ -21,12 +21,15 @@ create policy "order delete borang" on public.docs for delete to authenticated
 
 -- 2. Send one order from the form. Returns {"ok":true} or {"ok":false,"e":"<reason>"}.
 -- Two secret links, made in the app (Order page > Link borang), kept in docs config/'borang':
---   lk = leader link key (stays until the owner changes it), ck = customer link key valid only on day cday.
+--   lk = leader link key (stays until the owner changes it), ck = customer link key valid only on day cday,
+--   p  = personal links {key: {"by": name, "via": "leader"|"agent"}}: a leader/agent shares it with their own customers.
 create or replace function public.borang_jenis(p_key text) returns text
 language sql stable security definer set search_path = public as $$
   select case
     when length(coalesce(p_key,'')) < 16 then 'none'
     when c.data->>'lk' = p_key then 'leader'
+    when jsonb_typeof(c.data->'p') = 'object' and c.data->'p' ? p_key
+         and c.data->'p'->p_key->>'via' in ('leader','agent') and length(coalesce(c.data->'p'->p_key->>'by','')) >= 2 then 'orang'
     when c.data->>'ck' = p_key and c.data->>'cday' = to_char(now() at time zone 'Asia/Kuala_Lumpur', 'YYYY-MM-DD') then 'customer'
     else 'none' end
   from (select (select data from public.docs where col = 'config' and id = 'borang') as data) c
@@ -46,7 +49,10 @@ declare
   ms bigint := (extract(epoch from now()) * 1000)::bigint;
 begin
   if jn = 'none' then return '{"ok":false,"e":"link"}'; end if;
-  if jn = 'customer' then vi := 'customer'; elsif vi not in ('leader','agent') then vi := 'leader'; end if;
+  if jn = 'orang' then
+    select o->>'via', left(o->>'by', 60) into vi, bk
+      from (select data->'p'->p_key as o from public.docs where col = 'config' and id = 'borang') x;
+  elsif jn = 'customer' then vi := 'customer'; elsif vi not in ('leader','agent') then vi := 'leader'; end if;
   if ph like '60%' then ph := '0' || substr(ph, 3); elsif ph ~ '^1\d{8,9}$' then ph := '0' || ph; end if;
   if length(nm) < 2 then return '{"ok":false,"e":"nama"}'; end if;
   if ph !~ '^01\d{8,9}$' then return '{"ok":false,"e":"telefon"}'; end if;
@@ -67,10 +73,13 @@ begin
   return '{"ok":true}';
 end $$;
 
--- 3. What a link is: {"jenis":"leader"|"customer"|"none"}. Leader names (same list as Tetapan) only for the leader link.
+-- 3. What a link is: {"jenis":"leader"|"customer"|"orang"|"none"}. Leader names (same list as Tetapan) only for the leader link;
+--    a personal link also says whose it is, so the customer sees "Order melalui <name>".
 create or replace function public.borang_info(p_key text) returns jsonb
 language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('jenis', j, 'leaders', case when j = 'leader' then coalesce(
+  select jsonb_build_object('jenis', j,
+    'oleh', case when j = 'orang' then (select data->'p'->p_key->>'by' from public.docs where col = 'config' and id = 'borang') else '' end,
+    'leaders', case when j = 'leader' then coalesce(
     (select data->'names' from public.docs where col = 'stok' and id = 'cfg-leaders' and jsonb_typeof(data->'names') = 'array'),
     '["Wahidah","Nadiah","Ain","Qusairi","Aliya","Shauqi","Atiq"]'::jsonb) else '[]'::jsonb end)
   from (select public.borang_jenis(p_key) as j) x

@@ -770,8 +770,19 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  const rkey=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',v=crypto.getRandomValues(new Uint8Array(24));return Array.from(v,x=>a[x%a.length]).join('')};
  const bLink=k=>PORTAL+'order/#'+k;
  function links(){if(!isOwnerView())return'';const B=S.config.borang||{},cOn=B.ck&&B.cday===myDay();
-  return `<div class="bxk"><div class="bxr"><div><b>👑 Link leader & agent</b><span class="small muted">${B.lk?'Kekal sampai kau tukar':'Belum ada'}</span></div><div class="row">${B.lk?`<button class="btn sm pri" type="button" data-eo="lcopy">${I.copy}Salin</button><button class="btn sm" type="button" data-eo="lnew">Tukar link</button>`:`<button class="btn sm pri" type="button" data-eo="lnew">Buat link</button>`}</div></div>
-   <div class="bxr"><div><b>🛍️ Link customer</b><span class="small muted">${cOn?'Aktif hari ni, tamat 12 malam':'Tiada link aktif hari ni'}</span></div><div class="row">${cOn?`<button class="btn sm pri" type="button" data-eo="ccopy">${I.copy}Salin</button><button class="btn sm" type="button" data-eo="coff">Tutup</button>`:`<button class="btn sm pri" type="button" data-eo="cnew">Buat link hari ni</button>`}</div></div></div>`}
+  return `<div class="bxk"><div class="bxr"><div><b>👑 Link leader (isi sendiri)</b><span class="small muted">${B.lk?'Kekal sampai kau tukar':'Belum ada'}</span></div><div class="row">${B.lk?`<button class="btn sm pri" type="button" data-eo="lcopy">${I.copy}Salin</button><button class="btn sm" type="button" data-eo="lnew">Tukar link</button>`:`<button class="btn sm pri" type="button" data-eo="lnew">Buat link</button>`}</div></div>
+   <div class="bxr"><div><b>🛍️ Link customer</b><span class="small muted">${cOn?'Aktif hari ni, tamat 12 malam':'Tiada link aktif hari ni'}</span></div><div class="row">${cOn?`<button class="btn sm pri" type="button" data-eo="ccopy">${I.copy}Salin</button><button class="btn sm" type="button" data-eo="coff">Tutup</button>`:`<button class="btn sm pri" type="button" data-eo="cnew">Buat link hari ni</button>`}</div></div>${people(B)}</div>`}
+ /* personal links: each leader/agent shares their own link with their own customers; orders arrive tagged with that name */
+ let PO=false,PN='',PV='leader',PDEL=null;
+ const pList=B=>Object.entries(B.p&&typeof B.p==='object'?B.p:{}).map(([k,v])=>({k,...v})).sort((a,b)=>String(a.by).localeCompare(String(b.by)));
+ function people(B){const L=pList(B),have=new Set(L.map(x=>x.by.toLowerCase())),miss=leaderNames().filter(n=>!have.has(n.toLowerCase()));
+  return `<div class="bxr bxp"><div><b>🤝 Link untuk customer leader & agent</b><span class="small muted">${L.length?L.length+' link · setiap order bertanda nama mereka':'Leader/agent paste link ni pada customer sendiri'}</span></div><div class="row"><button class="btn sm ${PO?'':'pri'}" type="button" data-eo="ptog">${PO?'Tutup senarai':L.length?'Urus link':'Buat link'}</button></div>
+  ${PO?`<div class="bxpl">${L.map(x=>`<div class="bxpi"><div><b>${esc(x.by)}</b> <span class="chip">${x.via==='agent'?'Agent':'Leader'}</span></div><div class="row">${PDEL===x.k?`<span class="small">Padam link ${esc(x.by)}?</span><button class="btn sm" type="button" data-eo="pno">Tak</button><button class="btn sm danger" type="button" data-eo="pdel" data-k="${esc(x.k)}">Ya, padam</button>`:`<button class="btn sm pri" type="button" data-eo="pcopy" data-k="${esc(x.k)}">${I.copy}Salin</button><button class="btn sm" type="button" data-eo="pnew" data-k="${esc(x.k)}">Tukar</button><button class="btn sm" type="button" data-eo="pask" data-k="${esc(x.k)}">Padam</button>`}</div></div>`).join('')||'<p class="small muted" style="margin:0">Belum ada link. Tambah di bawah.</p>'}
+   ${miss.length?`<div class="small muted">Tekan nama leader untuk buat link:</div><div class="row">${miss.map(n=>`<button class="btn sm" type="button" data-eo="padd1" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:''}
+   <div class="bxpa"><input class="i" id="bxn" placeholder="Nama leader / agent" maxlength="40" value="${esc(PN)}" aria-label="Nama leader atau agent"><select class="i" id="bxv" aria-label="Jenis"><option value="leader" ${PV==='leader'?'selected':''}>Leader</option><option value="agent" ${PV==='agent'?'selected':''}>Agent</option></select><button class="btn sm pri" type="button" data-eo="padd">Tambah</button></div></div>`:''}</div>`}
+ function addPerson(by,via){by=String(by||'').trim().replace(/\s+/g,' ').slice(0,40);if(by.length<2)return toast('Tulis nama leader / agent dulu.');
+  const B=S.config.borang||{},P={...(B.p||{})};if(Object.values(P).some(x=>String(x.by).toLowerCase()===by.toLowerCase()))return toast(`${by} dah ada link.`);
+  const k=rkey();P[k]={by,via:via==='agent'?'agent':'leader',ts:Date.now()};PN='';copy(bLink(k),`Link ${by} dibuat dan disalin`);saveLinks({p:P})}
  async function saveLinks(d,msg){const B=S.config.borang||{};try{await setDoc('config','borang',{...B,...d,updated:Date.now()});if(msg)toast(msg)}catch(e){fail(e)}inbox()}
  function inbox(){const el=$('#eo-bx');if(!el)return;const L=bList(),K=links();el.hidden=!L.length&&!K;if(el.hidden)return;
   el.innerHTML=`<div class="ch"><h2>📝 Order dari borang${L.length?` <span class="chip info">${L.length}</span>`:''}</h2>${L.length?`<button class="btn sm pri" type="button" data-eo="ball">Masuk semua ke jadual</button>`:''}</div>${K}
@@ -782,6 +793,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  const bRow=b=>({id:'b-'+b.id,bid:b.id,name:b.name||'',phone:np(b.phone||''),addr:b.addr||'',pc:postcodeOf(b.addr||''),pcAuto:true,qty:String(N(b.qty)||''),qty2:'',via:b.via||'',by:b.by||''});
  const rowOf=el=>{const tr=el.closest('tr');return tr&&rows.find(x=>x.id===tr.dataset.id)};
  function onInput(e){const t=e.target;
+  if(t.id==='bxn'){PN=t.value;return}if(t.id==='bxv'){PV=t.value;return}
   if(t.id==='eo-paste'){text=t.value;$('#eo-sample').hidden=text!==SAMPLE;try{localStorage.setItem(DK,text)}catch(x){}clearTimeout(tmr);tmr=setTimeout(()=>{rows=[...parse(text),...rows.filter(r=>r.bid)];table()},250);return}
   const k=t.dataset.k;if(!k)return;const r=rowOf(t);if(!r)return;
   r[k]=t.value;
@@ -794,9 +806,16 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
   if(a==='del'){const r=rowOf(b);rows=rows.filter(x=>x!==r);table();return}
   if(a==='bin'||a==='ball'){const L=a==='ball'?bList():bList().filter(x=>x.id===b.dataset.b);rows.push(...L.map(bRow));BDEL=null;table();toast(`${L.length} order dari borang masuk jadual`);return}
   if(a==='lnew'){saveLinks({lk:rkey()},'Link leader baru dibuat. Link lama dah tak boleh guna.');return}
-  if(a==='cnew'){const k=rkey();saveLinks({ck:k,cday:myDay()}).then(()=>copy(bLink(k),'Link customer hari ni disalin'));return}
+  if(a==='cnew'){const k=rkey();copy(bLink(k),'Link customer hari ni disalin');saveLinks({ck:k,cday:myDay()});return}
   if(a==='coff'){saveLinks({ck:'',cday:''},'Link customer ditutup');return}
   if(a==='lcopy'||a==='ccopy'){const B=S.config.borang||{};copy(bLink(a==='lcopy'?B.lk:B.ck),a==='lcopy'?'Link leader disalin':'Link customer disalin');return}
+  if(a==='ptog'){PO=!PO;PDEL=null;inbox();return}
+  if(a==='padd1'){addPerson(b.dataset.n,'leader');return}
+  if(a==='padd'){const n=$('#bxn'),v=$('#bxv');PV=v?v.value:'leader';addPerson(n?n.value:'',PV);return}
+  if(a==='pcopy'){const x=((S.config.borang||{}).p||{})[b.dataset.k];if(x)copy(bLink(b.dataset.k),`Link ${x.by} disalin`);return}
+  if(a==='pnew'){const B=S.config.borang||{},P={...(B.p||{})},x=P[b.dataset.k];if(!x)return;delete P[b.dataset.k];const k=rkey();P[k]={...x,ts:Date.now()};copy(bLink(k),`Link baru ${x.by} disalin. Link lama dah mati.`);saveLinks({p:P});return}
+  if(a==='pask'){PDEL=b.dataset.k;inbox();return}if(a==='pno'){PDEL=null;inbox();return}
+  if(a==='pdel'){const B=S.config.borang||{},P={...(B.p||{})},x=P[b.dataset.k];delete P[b.dataset.k];PDEL=null;saveLinks({p:P},x?`Link ${x.by} dipadam`:'');return}
   if(a==='bask'){BDEL=b.dataset.b;inbox();return}if(a==='bno'){BDEL=null;inbox();return}
   if(a==='bdel'){const id=b.dataset.b;BDEL=null;delDoc('borang',id).then(()=>{toast('Order borang dibuang');tally()}).catch(fail);return}
   ({xlsx,tsv,note})[a]&&({xlsx,tsv,note})[a]()}
