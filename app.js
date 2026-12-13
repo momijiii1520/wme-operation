@@ -158,13 +158,23 @@ const ORDER_VIEWS=['order','tracking'];
 const myViews=()=>role==='order'?VIEWS.filter(v=>ORDER_VIEWS.includes(v[0])):VIEWS;
 function route(){const h=location.hash.slice(1);view=myViews().some(v=>v[0]===h)?h:(role==='order'?'order':'kerja');paint();scrollTo(0,0)}
 addEventListener('hashchange',route);
+/* ---------- drawer menu: logo header + grouped items with coloured icon tiles ---------- */
+const DGROUPS=[['Utama',['kerja','order','tracking']],['Analisis',['customer']],['Stok',['stok']],['Tetapan',['tetapan']]];
+function drawerHTML(){const mine=myViews().map(v=>v[0]),lab=Object.fromEntries(VIEWS);
+ const W=[28,20,34,22,30,18,32,24,28,20,26,18];let d='M0 24V18';for(const w of W)d+=`a${w/2} ${w/2} 0 0 1 ${w} 0`;d+='V24z';
+ return `<div class="dh"><button class="dx" data-act="menuclose" aria-label="Tutup menu">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}</button>
+  <span class="dsp1" aria-hidden="true">✦</span><span class="dsp2" aria-hidden="true">✦</span>
+  <div class="dlogo"><img src="icons/icon-192.png" alt=""></div><b>Warisan Maktok Empire</b><small>Operation Hub</small>
+  <svg class="dwave" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg></div>
+ <div class="dbody">${DGROUPS.map(([g,ks])=>{const L=ks.filter(k=>mine.includes(k));return L.length?`<div class="dg">${g}</div>`+L.map(k=>`<button class="di-${k} ${view===k?'on':''}" data-go="${k}" ${view===k?'aria-current="page"':''}><span class="dic">${I[k]}</span>${lab[k]}</button>`).join(''):''}).join('')}
+ <div class="dsp"></div><div class="dme small muted">${esc(user&&user.email||'')}</div><button class="dout" data-act="logout"><span class="dic">${ic('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>')}</span>Log keluar</button></div>`}
 function chrome(){const c=cfg(),st=staffView();
  document.body.classList.toggle('staff',st);
  const menu=!st&&role!=='none';if(!menu)document.body.classList.remove('mopen');
  $('#top').innerHTML=`${menu?`<button class="mbtn" data-act="menu" aria-label="Buka menu" aria-controls="tabs" aria-expanded="${document.body.classList.contains('mopen')}">${ic('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`:''}<div class="brand"><img class="blogo" src="icons/icon-192.png" alt="Warisan Maktok Empire"><div><b>WARISAN MAKTOK EMPIRE</b><small>WME Operation Hub</small></div></div>
   ${st?(asStaff?`<button class="back" data-act="unstaff" aria-label="Kembali ke skrin owner">Kembali</button>`:`<button class="back" data-act="logout">Log keluar</button>`):role==='none'?'':`<nav>${myViews().map(([k,l])=>`<button class="${view===k?'on':''}" data-go="${k}">${l}</button>`).join('')}</nav>`}
   <span class="dot ${((role==='owner'||role==='order')&&loaded.orders)||(role==='staff'&&loaded.stok)?'ok':''}" title="${role==='local'?'Pratonton':'Sambungan'}"></span>`;
- $('#tabs').innerHTML=menu?`<div class="dh"><b>Menu</b><button data-act="menuclose" aria-label="Tutup menu">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`+myViews().map(([k,l])=>`<button class="${view===k?'on':''}" data-go="${k}" ${view===k?'aria-current="page"':''}>${I[k]}${l}</button>`).join('')+`<div class="dsp"></div><div class="dme small muted">${esc(user&&user.email||'')}</div><button data-act="logout">${ic('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>')}Log keluar</button>`:''}
+ $('#tabs').innerHTML=menu?drawerHTML():'';}
 const setMenu=o=>{document.body.classList.toggle('mopen',o);const b=$('.mbtn');if(b)b.setAttribute('aria-expanded',o);if(o){const f=$('#tabs .on')||$('#tabs button');f&&f.focus()}else if(b&&document.activeElement&&$('#tabs').contains(document.activeElement))b.focus()};
 function paint(){chrome();const v=$('#view');
  if(role==='loading'){v.innerHTML=`<div class="empty"><b>Memuatkan…</b></div>`;return}
