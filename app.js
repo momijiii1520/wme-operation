@@ -510,7 +510,28 @@ async function copyCode(){if(!PCODE)await buildCode();const ok=await copy(PCODE,
 /* ================= TETAPAN (owner) ================= */
 let CF=null,LOGO_UP=false,RST=null;
 /* ---------- Customer ulangan: who hasn't ordered in a while ---------- */
-let CU={d:30,only:false,q:''};
+let CU={d:30,only:false,q:'',nd:90};
+/* state from a Malaysian postcode (first two digits), else from the address text */
+const NEG=[['Perlis',[1,2]],['Kedah',[5,9]],['Pulau Pinang',[10,14]],['Kelantan',[15,18]],['Terengganu',[20,24]],['Pahang',[25,28],[39,39],[49,49]],['Perak',[30,36]],['Selangor',[40,48],[63,64],[68,68]],['Kuala Lumpur',[50,60]],['Putrajaya',[62,62]],['Negeri Sembilan',[70,73]],['Melaka',[75,78]],['Johor',[79,86]],['Labuan',[87,87]],['Sabah',[88,91]],['Sarawak',[93,98]]];
+const NEGW=[['Pulau Pinang',/pulau pinang|penang|p\.? ?pinang/],['Negeri Sembilan',/negeri sembilan|n\.? ?sembilan/],['Kuala Lumpur',/kuala lumpur|\bkl\b|w\.?p\.? ?kuala/],['Putrajaya',/putrajaya/],['Labuan',/labuan/],['Perlis',/perlis/],['Kedah',/kedah/],['Kelantan',/kelantan/],['Terengganu',/terengganu/],['Pahang',/pahang/],['Perak',/perak/],['Selangor',/selangor/],['Melaka',/melaka|malacca/],['Johor',/johor/],['Sabah',/sabah/],['Sarawak',/sarawak/]];
+function negeriOf(c){const a=String(c.addr||'');let pc=String(c.pc||'').replace(/\D/g,'');if(pc.length!==5){const m=a.match(/\b(\d{5})\b(?!.*\b\d{5}\b)/);pc=m?m[1]:''}
+ if(pc.length===5){const k=+pc.slice(0,2);for(const[n,...r]of NEG)if(r.some(([x,y])=>k>=x&&k<=y))return n}
+ const l=a.toLowerCase();for(const[n,re]of NEGW)if(re.test(l))return n;return''}
+function negeriStats(days){const from=days?Date.now()-days*864e5:0,m={};let tot=0,unk=0;
+ for(const o of orders()){if(o.status==='cancelled'||!o.cust||o.ts<from)continue;const n=negeriOf(o.cust),q=qtyOf(o);tot+=q;if(!n){unk+=q;continue}
+  const r=m[n]||(m[n]={n,o:0,q:0,c:new Set()});r.o++;r.q+=q;r.c.add(normPhone(o.cust.phone))}
+ return{rows:Object.values(m).sort((a,b)=>b.q-a.q),tot,unk}}
+function negeriCard(){const S=negeriStats(CU.nd),R=S.rows,known=S.tot-S.unk,mx=Math.max(1,...R.map(r=>r.q));
+ const pc=v=>known?Math.round(v/known*100):0,top=R.slice(0,3).map(r=>r.n);
+ return `<section class="card neg"><div class="ch"><h2>Customer ikut negeri 📍</h2><span class="chip">${known} botol</span></div>
+  <div class="row" style="flex-wrap:wrap;gap:6px">${[[30,'30 hari'],[90,'90 hari'],[0,'Semua']].map(([d,l])=>`<button class="btn sm ${CU.nd===d?'pri':''}" data-act="cund" data-v="${d}">${l}</button>`).join('')}</div>
+  ${R.length?`<div class="ngi">💡 <span>Paling ramai beli di <b>${esc(top[0])}</b> (${pc(R[0].q)}%)${top.length>1?`. Untuk iklan TikTok atau Facebook, fokus lokasi <b>${top.map(esc).join(', ')}</b>, yang sumbang ${pc(R.slice(0,3).reduce((a,r)=>a+r.q,0))}% jualan.`:'.'}</span></div>
+  <ol class="ngl">${R.map((r,i)=>`<li><span class="ngr">${i+1}</span><div class="ngm"><div class="ngt"><b>${esc(r.n)}</b><span>${pc(r.q)}%</span></div>
+   <div class="ngb"><i style="width:${Math.max(3,Math.round(r.q/mx*100))}%"></i></div>
+   <span class="small muted">${r.q} botol · ${r.o} order · ${r.c.size} customer</span></div></li>`).join('')}</ol>
+  ${S.unk?`<p class="small muted" style="margin:0">${S.unk} botol tak dapat dikenal pasti negerinya (alamat tiada poskod).</p>`:''}`
+  :`<p class="small muted" style="margin:0">Belum ada order WhatsApp dalam tempoh ni.</p>`}
+ </section>`}
 const FU_DEF='Salam {nama} 😊 Terima kasih pernah order dengan {kedai}. Stok minyak dah cukup lagi? Kalau nak tambah, boleh terus reply mesej ni ya.';
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 function custList(){const m={};
@@ -526,13 +547,14 @@ function vCustomer(){const all=custList(),now=Date.now(),D=864e5,fu=JSON.parse(l
  const first=n=>{const w=(n||'').replace(/\b(binti|bin|bt|b\.)\b.*$/i,'').trim().split(/\s+/)[0]||'';return w?w[0].toUpperCase()+w.slice(1).toLowerCase():''};
  const link=c=>'https://wa.me/'+waNum(c.ph)+'?text='+encodeURIComponent(msg.replace(/\{nama\}/g,first(c.name)||'').replace(/\{kedai\}/g,biz).replace(/\s+,/g,',').replace(/Salam\s+😊/,'Salam 😊'));
  const ago=t=>{const d=Math.floor((now-t)/D);return d<1?'hari ni':d+' hari lalu'};
- return `<header class="head"><div><h1>Customer</h1><p>Follow up customer yang dah lama tak order</p></div></header>
+ return `<header class="head"><div><h1>Customer</h1><p>Lokasi customer dan follow up order</p></div></header>
  <div class="dtiles">
   <div class="dt t1"><span class="dl">Semua customer</span><b>${all.length}</b><span class="ds">dari order WhatsApp</span></div>
   <div class="dt t2"><span class="dl">Customer ulangan</span><b>${rep}</b><span class="ds">order 2 kali atau lebih</span></div>
   <div class="dt t3"><span class="dl">Lama tak order</span><b>${idle.length}</b><span class="ds">lebih ${CU.d} hari</span></div>
   <div class="dt t4"><span class="dl">Dah WhatsApp</span><b>${idle.filter(c=>fu[c.ph]&&fu[c.ph]>c.last).length}</b><span class="ds">dari senarai ni</span></div>
  </div>
+ ${negeriCard()}
  <section class="card"><div class="ch"><h2>Senarai follow up</h2><span class="chip">${L.length} orang</span></div>
   <div class="row" style="flex-wrap:wrap;gap:6px">${[30,60,90].map(d=>`<button class="btn sm ${CU.d===d?'pri':''}" data-act="cud" data-v="${d}">Lebih ${d} hari</button>`).join('')}
    <button class="btn sm ${CU.only?'pri':''}" data-act="cuonly">Ulangan sahaja</button></div>
@@ -785,7 +807,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.del){const id=t.dataset.del,col=t.dataset.col==='masuk'?'masuk':'stok';DEL=null;delDoc(col,id).then(()=>{toast('Rekod dipadam');paint()}).catch(fail);return}
  const a=t.dataset.act;
  ({fu:()=>{const f=JSON.parse(lsGet('wme-fu','{}')||'{}');f[t.dataset.ph]=Date.now();lsSet('wme-fu',JSON.stringify(f));setTimeout(paint,300)},
-  cud:()=>{CU.d=+t.dataset.v;paint()},cuonly:()=>{CU.only=!CU.only;paint()},cureset:()=>{lsSet('wme-fu-msg',FU_DEF);paint()},
+  cud:()=>{CU.d=+t.dataset.v;paint()},cund:()=>{CU.nd=+t.dataset.v;paint()},cuonly:()=>{CU.only=!CU.only;paint()},cureset:()=>{lsSet('wme-fu-msg',FU_DEF);paint()},
   copyportal:()=>copy(PORTAL,'Link portal disalin'),login:doLogin,logout:doLogout,menu:()=>setMenu(!document.body.classList.contains('mopen')),menuclose:()=>setMenu(false),
   close:()=>{SH=null;M=null;delete $('#modal').dataset.keep;renderModal();if(later){later=false;paint()}},
   'save-masuk':()=>saveSheet('masuk'),'save-retail':()=>saveSheet('retail'),'save-pulangan':()=>saveSheet('pulangan'),'save-tiktok':()=>saveSheet('tiktok'),'save-laras':()=>saveSheet('laras'),

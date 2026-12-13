@@ -300,3 +300,14 @@ html{background:var(--bg)}
 .cuch{align-self:flex-start;background:var(--gold-soft);color:var(--gold)}
 .cudone{color:var(--ok);font-weight:600}
 .btn.wa{flex:none}.btn.wa.pri{background:#1F8F55;border-color:#1F8F55;color:#fff}
+/* customer by state */
+.ngi{display:flex;gap:8px;align-items:flex-start;padding:11px 13px;border-radius:14px;background:var(--gold-soft);font-size:.88rem;line-height:1.45}
+.ngl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.ngl li{display:flex;gap:10px;align-items:flex-start}
+.ngr{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:.78rem;font-weight:700;background:var(--surface-2);color:var(--muted)}
+.ngl li:nth-child(-n+3) .ngr{background:var(--leaf);color:var(--on-leaf)}
+.ngm{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ngt{display:flex;justify-content:space-between;gap:8px}.ngt span{font-weight:700;font-variant-numeric:tabular-nums}
+.ngb{height:10px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+.ngb i{display:block;height:100%;border-radius:6px;background:color-mix(in srgb,var(--leaf) 40%,var(--surface-2))}
+.ngl li:nth-child(-n+3) .ngb i{background:var(--leaf)}
