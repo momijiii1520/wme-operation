@@ -350,6 +350,7 @@ const dateH=v=>`<label class="f">Tarikh<input class="i" type="date" id="sh-d" va
 function sheetBody(){const s=SH,t=s.t;
  if(t==='masuk')return `<h2>Stok masuk</h2>${stepH('sh-q',s.q,'Bilangan botol')}${dateH(s.d)}<label class="f">Nota (pilihan)<input class="i" id="sh-note" placeholder="cth: batch isian pagi" value="${esc(s.note||'')}"></label><button class="btn pri wide" data-act="save-masuk">Simpan stok masuk</button>`;
  if(t==='retail')return `<h2>Jualan retail</h2>
+  <div class="hint">⚠️ Order dari <b>borang</b> (customer, leader atau agent yang hantar sendiri) <b>dah ditolak stok automatik</b> bila disimpan di Order. <b>Jangan taip semula di sini.</b> Di sini hanya untuk order lain (WhatsApp atau tangan).</div>
   ${segX('jenis',s.jenis,[['retail','HQ RM30'],['agent','Agent RM23'],['leader','Leader RM18']],'Jenis')}
   ${s.jenis==='leader'?`<label class="f">Leader<select class="i" id="sh-leader"><option value="">Pilih leader…</option>${leaderNames().map(n=>`<option ${s.leader===n?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}
   ${segX('cara',s.cara,[['pickup','Pickup'],['postage','Postage']],'Cara')}
