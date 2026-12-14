@@ -386,3 +386,6 @@ body{margin:0}
 @media (prefers-color-scheme: dark){.bxban.ok{background:#173322;border-color:#24503a}}
 .bxwa{display:grid;grid-template-columns:1fr auto;gap:6px;width:100%}
 .bxwa .i{min-width:0;padding:8px 10px}
+
+/* header slots: menu button and nav repaint, logo stays put */
+.tslot{display:contents}

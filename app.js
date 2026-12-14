@@ -173,10 +173,13 @@ function drawerHTML(){const mine=myViews().map(v=>v[0]),lab=Object.fromEntries(V
 function chrome(){const c=cfg(),st=staffView();
  document.body.classList.toggle('staff',st);
  const menu=!st&&role!=='none';if(!menu)document.body.classList.remove('mopen');
- $('#top').innerHTML=`${menu?`<button class="mbtn" data-act="menu" aria-label="Buka menu" aria-controls="tabs" aria-expanded="${document.body.classList.contains('mopen')}">${ic('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`:''}<div class="brand"><img class="blogo" src="icons/icon-192.png" alt="Warisan Maktok Empire"><div><b>WARISAN MAKTOK EMPIRE</b><small>WME Operation Hub</small></div></div>
-  ${st?(asStaff?`<button class="back" data-act="unstaff" aria-label="Kembali ke skrin owner">Kembali</button>`:`<button class="back" data-act="logout">Log keluar</button>`):role==='none'?'':`<nav>${myViews().map(([k,l])=>`<button class="${view===k?'on':''}" data-go="${k}">${l}</button>`).join('')}</nav>`}
-  <span class="dot ${((role==='owner'||role==='order')&&loaded.orders)||(role==='staff'&&loaded.stok)?'ok':''}" title="${role==='local'?'Pratonton':'Sambungan'}"></span>`;
- $('#tabs').innerHTML=menu?drawerHTML():'';}
+ const T=$('#top');if(!T._parts){T.innerHTML=`<span id="t-pre" class="tslot"></span><div class="brand"><img class="blogo" src="icons/icon-192.png" alt="Warisan Maktok Empire"><div><b>WARISAN MAKTOK EMPIRE</b><small>WME Operation Hub</small></div></div><span id="t-post" class="tslot"></span>`;T._parts=true}
+ setHTML($('#t-pre'),`${menu?`<button class="mbtn" data-act="menu" aria-label="Buka menu" aria-controls="tabs">${ic('<path d="M4 7h16M4 12h16M4 17h16"/>')}</button>`:''}`);
+ setHTML($('#t-post'),`${st?(asStaff?`<button class="back" data-act="unstaff" aria-label="Kembali ke skrin owner">Kembali</button>`:`<button class="back" data-act="logout">Log keluar</button>`):role==='none'?'':`<nav>${myViews().map(([k,l])=>`<button class="${view===k?'on':''}" data-go="${k}">${l}</button>`).join('')}</nav>`}
+  <span class="dot ${((role==='owner'||role==='order')&&loaded.orders)||(role==='staff'&&loaded.stok)?'ok':''}" title="${role==='local'?'Pratonton':'Sambungan'}"></span>`);
+ setHTML($('#tabs'),menu?drawerHTML():'');const mb=$('.mbtn');if(mb)mb.setAttribute('aria-expanded',document.body.classList.contains('mopen'))}
+/* only touch the DOM when it changed: stops the logo reloading and flickering on every repaint */
+function setHTML(el,h){if(el._h!==h){el.innerHTML=h;el._h=h}}
 const setMenu=o=>{document.body.classList.toggle('mopen',o);const b=$('.mbtn');if(b)b.setAttribute('aria-expanded',o);if(o){const f=$('#tabs .on')||$('#tabs button');f&&f.focus()}else if(b&&document.activeElement&&$('#tabs').contains(document.activeElement))b.focus()};
 function paint(){chrome();const v=$('#view');
  if(role==='loading'){v.innerHTML=`<div class="empty"><b>Memuatkan…</b></div>`;return}
