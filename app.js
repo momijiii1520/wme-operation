@@ -837,14 +837,17 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  function toRows(r,i){const it=IT(),base=x=>[i+1,r.name.trim(),outPhone(r.phone),r.addr.trim(),r.pc,weightOf(r),"","","",x.n,x.q,x.p,"","N","","Sender Pay","",valueOf(r)];
   const a=[];if(qn(r.qty))a.push({n:it.m.name,q:qn(r.qty),p:pr(r,'m')});if(qn(r.qty2))a.push({n:it.h.name,q:qn(r.qty2),p:pr(r,'h')});return a.map(base)}
  const allRows=ok=>ok.flatMap(toRows);
- async function saveOrders(list){if(role==='staff')return 0;const td=today(),it=IT();let n=0;
+ async function saveOrders(list){if(role==='staff')return 0;const td=today(),it=IT();let n=0,noStok=0;
   const todo=list.filter(r=>!r.saved);
   const bad=await pool(todo,async r=>{const ph=np(r.phone),tot=qn(r.qty)+qn(r.qty2);
    const dup=orders().find(o=>o.src==='wa'&&normPhone(o.cust&&o.cust.phone)===ph&&dayOf(o.ts)===td&&qtyOf(o)===tot);if(dup){r.saved=dup.id;if(r.bid)await delDoc('borang',r.bid).catch(()=>{});return}
    const no=genNo(),ts=Date.now(),items=[];if(qn(r.qty))items.push({k:'m',name:it.m.name,qty:qn(r.qty)});if(qn(r.qty2))items.push({k:'h',name:it.h.name,qty:qn(r.qty2)});
    await setDoc('orders',no,{no,ts,src:'wa',cust:{name:r.name.trim(),phone:ph,addr:r.addr.trim(),pc:r.pc},qty:tot,items,status:'packing',courier:'SPX Express',tracking:'',hist:[{s:'packing',ts}],updated:ts,...(r.bid?{borang:true,via:r.via||'customer',by:r.by||''}:{})});
-   r.saved=no;n++;if(r.bid)await delDoc('borang',r.bid).catch(()=>{})},6);
-  if(bad)toast(`${bad} order gagal disimpan. Tekan sekali lagi.`);return n}
+   r.saved=no;n++;if(r.bid){if(!await borangStok(no,r,td,ts))noStok++;await delDoc('borang',r.bid).catch(()=>{})}},6);
+  if(bad)toast(`${bad} order gagal disimpan. Tekan sekali lagi.`);else if(noStok)toast(`${noStok} order borang disimpan, tapi stok tak dapat ditolak. Masukkan di Jualan Retail.`);return n}
+ /* borang order = bottles out: customer link -> HQ, named link -> that leader or agent (Jualan Retail, postage). One record per order (id bo-<no>) */
+ async function borangStok(no,r,d,ts){if(role!=='owner')return false;const by=String(r.by||'').trim(),t=r.via==='leader'&&by?'leader':r.via==='agent'?'agent':'retail';
+  try{for(const [k,q] of [['m',qn(r.qty)],['h',qn(r.qty2)]]){if(!q)continue;await setDoc('stok','bo-'+no+(k==='m'?'':'-'+k),{t,item:k,qty:q,d,ts,cara:'postage',src:'borang',order:no,note:'📝 Borang · '+String(r.name||'').trim(),...(t==='leader'?{leader:by}:t==='agent'&&by?{nama:by}:{})})}return true}catch(e){console.error(e);return false}}
  async function xlsx(){const ok=ready();if(!ok.length)return toast('Tiada order sedia.');
   toast('Menyimpan order…');let n=0;try{n=await saveOrders(ok)}catch(e){return fail(e)}tally();
   let X;try{X=await loadXLSX()}catch(e){return toast('Order disimpan. Excel tak dapat disediakan, semak internet.')}
@@ -891,7 +894,7 @@ document.addEventListener('click',e=>{
   'save-masuk':()=>saveSheet('masuk'),'save-retail':()=>saveSheet('retail'),'save-pulangan':()=>saveSheet('pulangan'),'save-tiktok':()=>saveSheet('tiktok'),'save-laras':()=>saveSheet('laras'),
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
   delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
-  askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
+  askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);for(const k of ['bo-'+M.id,'bo-'+M.id+'-h'])if(S.stok[k])await delDoc('stok',k);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
   mprev:()=>{monShift(-1);paint()},gday:()=>{GDAY=GDAY===t.dataset.day?null:t.dataset.day;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
   savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
   backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},
