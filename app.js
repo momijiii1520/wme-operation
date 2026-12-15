@@ -595,6 +595,28 @@ function vCustomer(){const all=custList(),now=Date.now(),D=864e5,fu=JSON.parse(l
   <textarea id="cumsg" class="in" rows="4">${esc(msg)}</textarea>
   <div class="row"><button class="btn sm" data-act="cureset">Guna mesej asal</button></div>
  </section>`}
+/* phone notification for new borang orders (Web Push). The sender is the push-borang Edge Function; the public key below is meant to be public */
+const VAPID='BIZxnJTOv1kn7jOigKPiQfEZ6A9OZ92TeXL0EXjmDlMUQuAmliAaBGmspcNk7JLJ4BsQLLVzmEUFD4nvdJbFQxY';
+const pushOK=()=>!!(SB&&role==='owner'&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window);
+let PUSH={sub:null,busy:false,msg:''};
+async function pushCheck(){if(!pushOK())return;try{const r=await navigator.serviceWorker.ready,x=await r.pushManager.getSubscription(),v=!!x&&Notification.permission==='granted';if(PUSH.sub!==v){PUSH.sub=v;draw()}}catch(e){PUSH.sub=false}}
+const b64u=t=>{const r=atob((t+'='.repeat((4-t.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function pushOn(){if(PUSH.busy)return;PUSH.busy=true;PUSH.msg='';
+ try{const perm=await Notification.requestPermission();if(perm!=='granted'){PUSH.msg='Notis tak dibenarkan. Buka Tetapan telefon > Notifikasi > WME Ops, hidupkan, kemudian cuba lagi.';return}
+  const reg=await navigator.serviceWorker.ready;let x=await reg.pushManager.getSubscription();if(!x)x=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+  const j=x.toJSON(),{error}=await SB.from('push_subs').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,ua:navigator.userAgent.slice(0,120)});
+  if(error)throw error;PUSH.sub=true;toast('Notis dihidupkan 🔔')}
+ catch(e){console.error(e);PUSH.msg='Tak berjaya hidupkan notis. Cuba lagi.'}
+ finally{PUSH.busy=false;draw()}}
+async function pushOff(){try{const reg=await navigator.serviceWorker.ready,x=await reg.pushManager.getSubscription();if(x){await SB.from('push_subs').delete().eq('endpoint',x.endpoint);await x.unsubscribe()}PUSH.sub=false;PUSH.msg='';toast('Notis dimatikan')}catch(e){PUSH.msg='Tak berjaya matikan notis.'}draw()}
+async function pushTest(){try{const reg=await navigator.serviceWorker.ready;await reg.showNotification('🔔 Notis cubaan',{body:'Kalau tuan nampak ni, notis dah jalan di telefon ni.',icon:'icons/icon-192.png',tag:'cuba'})}catch(e){toast('Notis cubaan tak dapat dipaparkan.')}}
+function pushCard(){if(!SB||role!=='owner')return'';
+ if(!pushOK())return `<section class="card"><h2>🔔 Notis telefon</h2><p class="small muted" style="margin:0">Notis order borang baru hanya boleh keluar bila app dipasang di <b>Home Screen</b> (iPhone: butang Kongsi → Add to Home Screen, iOS 16.4 ke atas). Buka app dari ikon Home Screen, kemudian datang ke sini semula.</p></section>`;
+ if(PUSH.sub===null)pushCheck();
+ return `<section class="card"><h2>🔔 Notis telefon</h2><p class="small muted" style="margin:0">Telefon berbunyi bila ada order baru dari borang (link customer atau link leader/agent). Bunyi ikut tetapan notifikasi telefon.</p>
+  ${PUSH.msg?`<div class="hint warn">${esc(PUSH.msg)}</div>`:''}
+  ${PUSH.sub?`<div class="hint ok">✅ Notis dah hidup di telefon ni.</div><div class="row"><button class="btn" data-act="pushtest">Cuba notis</button><button class="btn ghost" data-act="pushoff">Matikan</button></div>`:`<button class="btn pri wide" data-act="pushon" ${PUSH.busy?'disabled':''}>${PUSH.busy?'Sebentar…':'Hidupkan notis di telefon ni'}</button>`}</section>`}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const g=e.data&&e.data.go;if(typeof g==='string'&&/^[a-z]+$/.test(g))location.hash=g});
 function vTetapan(){if(!CF){const c=cfg();CF={bizName:c.bizName,bizPhone:c.bizPhone,portalUrl:c.portalUrl,prefix:c.prefix,low:c.low,target:c.target||'',phoneFmt:c.phoneFmt,mN:c.items.m.name,mP:c.items.m.price,mW:c.items.m.weight,hN:c.items.h.name,hP:c.items.h.price,hW:c.items.h.weight,tk:leaderNames().join('\n')}}
  const f=(k,l,a='')=>`<label class="f">${l}<input class="i" data-c="${k}" value="${esc(CF[k])}" ${a}></label>`,c=cfg(),old=oldInfo();
  return `${localHint()}<div class="head"><div><h1>Tetapan</h1><p>Hanya owner nampak menu ini.</p></div></div>
@@ -607,6 +629,7 @@ function vTetapan(){if(!CF){const c=cfg();CF={bizName:c.bizName,bizPhone:c.bizPh
   <p class="small muted" style="margin:0">Nama ini muncul dalam borang Jualan TikTok untuk Aimy.</p>
   <div class="g2"><label class="f">Format telefon dalam Excel SPX<select class="i" data-c="phoneFmt">${[['bare','123456789 (berjaya di SPX)'],['0','0123456789'],['60','60123456789']].map(([v,l])=>`<option value="${v}" ${CF.phoneFmt===v?'selected':''}>${l}</option>`).join('')}</select></label>${f('low','Amaran stok rendah (botol)','inputmode="numeric"')}${f('target','Sasaran jualan sebulan (botol)','inputmode="numeric" placeholder="cth: 2000"')}</div>
   <button class="btn pri wide" data-act="savecfg">Simpan tetapan</button></section>
+ ${pushCard()}
  <section class="card"><h2>Team</h2><ol class="how"><li>Setiap staf ada login sendiri (email + password). Akaun baru dibuat oleh owner dalam Supabase: Authentication → Users, kemudian diberi role <b>staff</b>.</li><li>Untuk tutup akses staf yang berhenti, padam akaun dia dalam Supabase.</li><li>Aimy cuma nampak skrin Stok. Data customer, order dan tetapan dikunci untuk owner.</li></ol>
   <div class="row"><button class="btn" data-act="staff">Lihat skrin Aimy</button><button class="btn ghost" data-act="logout">Log keluar</button></div></section>
  <section class="card"><h2>Backup & pindah data</h2>
@@ -898,6 +921,7 @@ document.addEventListener('click',e=>{
   delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
   askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);for(const k of ['bo-'+M.id,'bo-'+M.id+'-h'])if(S.stok[k])await delDoc('stok',k);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
   mprev:()=>{monShift(-1);paint()},gday:()=>{GDAY=GDAY===t.dataset.day?null:t.dataset.day;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
+  pushon:pushOn,pushoff:pushOff,pushtest:pushTest,
   savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
   backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},
   oldbackup:()=>{const o=oldInfo();if(o)saveFile(`order-hub-lama_${stamp()}.json`,new Blob([JSON.stringify(o.s)]),'Data lama disimpan')},oldgo:oldGo
