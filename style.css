@@ -389,3 +389,6 @@ body{margin:0}
 
 /* header slots: menu button and nav repaint, logo stays put */
 .tslot{display:contents}
+
+/* dashboard: borang banner sits under the welcome box */
+.hero+.bxban{margin-bottom:14px}

@@ -230,8 +230,9 @@ function vKerja(){
  const tile=(cls,icon,lab,val,sub)=>`<div class="dt ${cls}"><span class="di">${icon}</span><span class="dl">${lab}</span><b>${val}</b>${sub?`<span class="ds">${sub}</span>`:''}</div>`;
  const act=(attr,icon,t,sub,badge)=>`<${attr.startsWith('href')?'a':'button'} class="da" ${attr}><span class="di">${icon}</span><span class="dw"><b>${t}</b><span>${sub}</span></span>${badge||''}<span class="dar" aria-hidden="true">›</span></${attr.startsWith('href')?'a':'button'}>`;
  const bxN=(isOwnerView()?EO.count():0);
- return `${bxN?`<a class="bxban" href="#borang">📝 <b>${bxN} order baru dari borang</b><span>Lihat →</span></a>`:''}${old&&old.real&&!c.lamaAt?`<div class="hint warn">Data lama Order Hub dijumpai dalam browser ini (${old.real} order). <a href="#tetapan" style="color:inherit;font-weight:700">Pindah ke database</a> supaya selamat.</div>`:''}
+ return `${old&&old.real&&!c.lamaAt?`<div class="hint warn">Data lama Order Hub dijumpai dalam browser ini (${old.real} order). <a href="#tetapan" style="color:inherit;font-weight:700">Pindah ke database</a> supaya selamat.</div>`:''}
  <section class="hero"><span class="hd">${fDay(td)} ${now.getFullYear()}</span><h1>${salam} Admin &amp; Team ✨</h1><p>Jom tengok jualan hari ni.</p></section>
+ ${bxN?`<a class="bxban" href="#borang">📝 <b>${bxN} order baru dari borang</b><span>Lihat →</span></a>`:''}
 
  <section class="card dcard goal">${tgt?(()=>{const R=46,Cc=2*Math.PI*R;return `<svg viewBox="0 0 120 120" class="ring" role="img" aria-label="${pct}% sasaran"><circle cx="60" cy="60" r="${R}" class="rb"/><circle cx="60" cy="60" r="${R}" class="rf" style="stroke-dasharray:${Cc};stroke-dashoffset:${Cc*(1-pct/100)}"/><text x="60" y="58" class="rp">${pct}%</text><text x="60" y="76" class="rs">sasaran</text></svg>
   <div class="gt"><span class="dl">Sasaran ${BLF[now.getMonth()]}</span><b>${hMon.toLocaleString()} <small>/ ${tgt.toLocaleString()} botol</small></b>
@@ -750,7 +751,6 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  const dupeMap=()=>{const d={};rows.forEach(r=>{const p=np(r.phone);if(p)d[p]=(d[p]||0)+1});return d};
  function view(){return `<div class="eo stack" id="eo-root">${localHint()}
   <div class="head"><div><h1>Order WhatsApp ke SPX</h1><p>Paste, semak, simpan dan muat turun Excel</p></div></div>
-  <a class="bxban" id="eo-bn" href="#borang" hidden></a>
   <div class="eo-top">
    <section class="card"><div class="ch"><h2>1. Paste mesej order</h2><button class="btn sm" type="button" data-eo="clear">Kosongkan</button></div>
     <div class="hint warn" id="eo-sample">Ini contoh rekaan. Kosongkan dan paste order sebenar dari WhatsApp.</div>
@@ -791,7 +791,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
    const sp=stateOf(r.pc);tr.querySelector('.rg').innerHTML=sp?`<span class="chip ${east(r.pc)?'east':'ok'}">${sp}</span>`:'<span class="small muted">–</span>'});
   const set=(id,v)=>{const el=$('#'+id);if(el)el.textContent=v};
   set('eo-ready',ready);set('eo-b1',b1);set('eo-b2',b2);set('eo-warn',w);set('eo-err',e);
-  const en=Object.entries(ea);banner();set('eo-east',(en.length?`Sabah/Sarawak/Labuan: ${en.map(([k,v])=>v+' '+k).join(', ')}. Pastikan customer bayar postage RM15.`:'Semua order sedia dalam Semenanjung (postage RM8).'))}
+  const en=Object.entries(ea);set('eo-east',(en.length?`Sabah/Sarawak/Labuan: ${en.map(([k,v])=>v+' '+k).join(', ')}. Pastikan customer bayar postage RM15.`:'Semua order sedia dalam Semenanjung (postage RM8).'))}
  /* orders sent from the public form (borang) wait here until moved into the table */
  let BDEL=null;const VIA={leader:'Leader',agent:'Agent'};
  const bList=()=>{const inT=new Set(rows.map(r=>r.bid).filter(Boolean));return Object.entries(S.borang||{}).map(([id,b])=>({id,...b})).filter(b=>!inT.has(b.id)).sort((a,b)=>(a.ts||0)-(b.ts||0))};
@@ -814,7 +814,6 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
   const B=S.config.borang||{},P={...(B.p||{})};if(Object.values(P).some(x=>String(x.by).toLowerCase()===by.toLowerCase()))return toast(`${by} dah ada link.`);
   const k=rkey();P[k]={by,via:via==='agent'?'agent':'leader',ts:Date.now()};PN='';copy(bLink(k),`Link ${by} dibuat dan disalin`);saveLinks({p:P})}
  async function saveLinks(d,msg){const B=S.config.borang||{};try{await setDoc('config','borang',{...B,...d,updated:Date.now()});if(msg)toast(msg)}catch(e){fail(e)}inbox()}
- function banner(){const el=$('#eo-bn');if(!el)return;const n=bList().length;el.hidden=!n;if(n)el.innerHTML=`📝 <b>${n} order baru dari borang</b><span>Lihat →</span>`}
  const count=()=>bList().length;
  function page(){return `<div class="stack" id="bg-root"><div class="head"><div><h1>Borang Order</h1><p>Order yang customer, leader & agent isi sendiri</p></div></div>
   <div class="bgwait" id="bg-wait"></div><section class="card bx" id="eo-bx"></section><section class="card bx" id="bg-links"></section></div>`}
