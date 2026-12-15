@@ -23,6 +23,7 @@ create policy "owner push" on public.push_subs for all to authenticated
 
 -- Server (Edge Function) mesti boleh baca/tulis jadual ni. Eksplisit, supaya tak bergantung pada default projek.
 grant all on public.push_subs to service_role;
+grant select on public.docs to service_role;
 
 -- 2. Borang yang dah dihantar notis (supaya satu borang hanya satu notis). Tiada siapa boleh baca kecuali server.
 create table if not exists public.push_sent (
