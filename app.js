@@ -229,7 +229,8 @@ function vKerja(){
  const portal=PORTAL;
  const tile=(cls,icon,lab,val,sub)=>`<div class="dt ${cls}"><span class="di">${icon}</span><span class="dl">${lab}</span><b>${val}</b>${sub?`<span class="ds">${sub}</span>`:''}</div>`;
  const act=(attr,icon,t,sub,badge)=>`<${attr.startsWith('href')?'a':'button'} class="da" ${attr}><span class="di">${icon}</span><span class="dw"><b>${t}</b><span>${sub}</span></span>${badge||''}<span class="dar" aria-hidden="true">›</span></${attr.startsWith('href')?'a':'button'}>`;
- return `${old&&old.real&&!c.lamaAt?`<div class="hint warn">Data lama Order Hub dijumpai dalam browser ini (${old.real} order). <a href="#tetapan" style="color:inherit;font-weight:700">Pindah ke database</a> supaya selamat.</div>`:''}
+ const bxN=(isOwnerView()?EO.count():0);
+ return `${bxN?`<a class="bxban" href="#borang">📝 <b>${bxN} order baru dari borang</b><span>Lihat →</span></a>`:''}${old&&old.real&&!c.lamaAt?`<div class="hint warn">Data lama Order Hub dijumpai dalam browser ini (${old.real} order). <a href="#tetapan" style="color:inherit;font-weight:700">Pindah ke database</a> supaya selamat.</div>`:''}
  <section class="hero"><span class="hd">${fDay(td)} ${now.getFullYear()}</span><h1>${salam} Admin &amp; Team ✨</h1><p>Jom tengok jualan hari ni.</p></section>
 
  <section class="card dcard goal">${tgt?(()=>{const R=46,Cc=2*Math.PI*R;return `<svg viewBox="0 0 120 120" class="ring" role="img" aria-label="${pct}% sasaran"><circle cx="60" cy="60" r="${R}" class="rb"/><circle cx="60" cy="60" r="${R}" class="rf" style="stroke-dasharray:${Cc};stroke-dashoffset:${Cc*(1-pct/100)}"/><text x="60" y="58" class="rp">${pct}%</text><text x="60" y="76" class="rs">sasaran</text></svg>
