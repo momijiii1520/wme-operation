@@ -21,6 +21,9 @@ create policy "owner push" on public.push_subs for all to authenticated
   using (public.my_role() = 'owner' and user_id = auth.uid())
   with check (public.my_role() = 'owner' and user_id = auth.uid());
 
+-- Server (Edge Function) mesti boleh baca/tulis jadual ni. Eksplisit, supaya tak bergantung pada default projek.
+grant all on public.push_subs to service_role;
+
 -- 2. Borang yang dah dihantar notis (supaya satu borang hanya satu notis). Tiada siapa boleh baca kecuali server.
 create table if not exists public.push_sent (
   id text primary key,
@@ -28,6 +31,7 @@ create table if not exists public.push_sent (
 );
 alter table public.push_sent enable row level security;
 revoke all on public.push_sent from anon, authenticated;
+grant all on public.push_sent to service_role;
 
 -- 3. Bila borang baru masuk, panggil Edge Function push-borang. Kalau panggilan gagal, borang tetap masuk.
 create or replace function public.push_borang_new() returns trigger
