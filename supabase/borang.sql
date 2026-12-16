@@ -4,7 +4,7 @@
 -- Links: a leader link (fixed until changed) and a customer link that expires every midnight.
 -- Paste the whole file into Supabase > SQL Editor > Run. Safe to run more than once.
 --
--- Security: the public (anon) can ONLY call borang_hantar() and borang_info().
+-- Security: the public (anon) can ONLY call borang_hantar(), borang_info() and leader_orders() (leader summary, by private key).
 -- They cannot read, change or delete anything. Tables stay locked.
 
 -- 1. Allow a new collection 'borang' (pending form orders) in the docs table.
@@ -89,5 +89,30 @@ $$;
 revoke all on function public.borang_jenis(text) from public, anon, authenticated;
 revoke all on function public.borang_hantar(text, text, text, text, integer, text, text), public.borang_info(text) from public;
 grant execute on function public.borang_hantar(text, text, text, text, integer, text, text), public.borang_info(text) to anon, authenticated;
+
+-- 4. Leader summary page: a private key per leader (p[link].sk, separate from the order link, so customers never see it).
+--    Returns only that leader's orders: customer NAME and bottles, date, status. No phone, no address.
+create or replace function public.leader_orders(p_key text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare who text; res jsonb;
+begin
+  if length(coalesce(p_key, '')) < 16 then return '{"ok":false}'::jsonb; end if;
+  select x.value->>'by' into who
+    from public.docs c, jsonb_each(coalesce(c.data->'p', '{}'::jsonb)) x
+    where c.col = 'config' and c.id = 'borang' and x.value->>'sk' = p_key and x.value->>'via' = 'leader'
+    limit 1;
+  if who is null then return '{"ok":false}'::jsonb; end if;
+  select coalesce(jsonb_agg(to_jsonb(o) order by o.ts desc), '[]'::jsonb) into res from (
+    select (data->>'ts')::bigint as ts, 'Order baru' as status, data->>'name' as name, (data->>'qty')::numeric::int as qty
+      from public.docs where col = 'borang' and data->>'via' = 'leader' and data->>'by' = who
+    union all
+    select (data->>'ts')::bigint, 'Dalam jadual', data->'cust'->>'name', (data->>'qty')::numeric::int
+      from public.docs where col = 'orders' and data->>'borang' = 'true' and data->>'via' = 'leader' and data->>'by' = who
+  ) o;
+  return jsonb_build_object('ok', true, 'by', who, 'orders', res);
+end $$;
+
+revoke all on function public.leader_orders(text) from public;
+grant execute on function public.leader_orders(text) to anon, authenticated;
 
 select 'Borang order sedia' as status;
