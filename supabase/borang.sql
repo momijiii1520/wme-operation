@@ -91,7 +91,7 @@ revoke all on function public.borang_hantar(text, text, text, text, integer, tex
 grant execute on function public.borang_hantar(text, text, text, text, integer, text, text), public.borang_info(text) to anon, authenticated;
 
 -- 4. Leader summary page: a private key per leader (p[link].sk, separate from the order link, so customers never see it).
---    Returns only that leader's orders: customer NAME and bottles, date, status. No phone, no address.
+--    Returns only that leader's orders: customer name, phone and bottles, date, status. No address (leaders know their customers by phone number).
 create or replace function public.leader_orders(p_key text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare who text; res jsonb;
@@ -103,10 +103,10 @@ begin
     limit 1;
   if who is null then return '{"ok":false}'::jsonb; end if;
   select coalesce(jsonb_agg(to_jsonb(o) order by o.ts desc), '[]'::jsonb) into res from (
-    select (data->>'ts')::bigint as ts, 'Order baru' as status, data->>'name' as name, (data->>'qty')::numeric::int as qty
+    select (data->>'ts')::bigint as ts, 'Order baru' as status, data->>'name' as name, data->>'phone' as phone, (data->>'qty')::numeric::int as qty
       from public.docs where col = 'borang' and data->>'via' = 'leader' and data->>'by' = who
     union all
-    select (data->>'ts')::bigint, 'Dalam jadual', data->'cust'->>'name', (data->>'qty')::numeric::int
+    select (data->>'ts')::bigint, 'Dalam jadual', data->'cust'->>'name', data->'cust'->>'phone', (data->>'qty')::numeric::int
       from public.docs where col = 'orders' and data->>'borang' = 'true' and data->>'via' = 'leader' and data->>'by' = who
   ) o;
   return jsonb_build_object('ok', true, 'by', who, 'orders', res);
