@@ -429,7 +429,7 @@ function quickForm(){return `<form id="addf" class="stack" autocomplete="off" st
  <label class="f">No tracking SPX<div class="trkrow"><input class="i big" id="f-trk" placeholder="MY0…" value="${esc(F.trk)}" autocapitalize="characters"><label class="btn cam">${I.cam}${SCANNING?'…':'Imbas'}<input type="file" id="f-cam" accept="image/*" capture="environment"></label></div></label>
  ${MSG}<button class="btn pri wide" type="submit">Simpan tracking</button></form>`}
 const usedNo=new Set();
-function genNo(){const c=cfg(),d=new Date();const pre=(c.prefix||'WME').replace(/[^A-Za-z0-9]/g,'').toUpperCase()+String(d.getFullYear()).slice(2)+pad(d.getMonth()+1)+pad(d.getDate());let n=1;while(S.orders[pre+'-'+pad3(n)]||usedNo.has(pre+'-'+pad3(n)))n++;const no=pre+'-'+pad3(n);usedNo.add(no);return no}
+function genNo(t){const c=cfg(),d=new Date(t||Date.now());const pre=(c.prefix||'WME').replace(/[^A-Za-z0-9]/g,'').toUpperCase()+String(d.getFullYear()).slice(2)+pad(d.getMonth()+1)+pad(d.getDate());let n=1;while(S.orders[pre+'-'+pad3(n)]||usedNo.has(pre+'-'+pad3(n)))n++;const no=pre+'-'+pad3(n);usedNo.add(no);return no}
 async function saveQuick(){if(busy)return;const ph=normPhone(F.phone),t=cleanTrk(F.trk),q=Math.max(0,Math.round(N(F.qty)));
  if(ph.length<10||ph.length>11||t.length<6){MSG=`<div class="hint warn">Isi no telefon yang sah dan no tracking dahulu.</div>`;paint();return}
  if(orders().some(o=>o.tracking===t)&&!F.dupOk){F.dupOk=true;MSG=`<div class="hint warn">Tracking ini sudah ada. Tekan Simpan sekali lagi kalau memang betul.</div>`;paint();return}
@@ -825,7 +825,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
   <div class="bxl">${L.map(b=>`<div class="bxi"><div class="bxt"><b>${esc(b.name)}</b><span class="chip">${N(b.qty)} botol</span>${VIA[b.via]?`<span class="chip info">${VIA[b.via]}: ${esc(b.by)}</span>`:''}</div>
    <div class="small mono">${esc(b.phone)}</div><div class="small muted">${esc(b.addr)}</div><div class="small muted">${fDate(b.ts)} ${fTime(b.ts)}</div>
    <div class="row">${BDEL===b.id?`<span class="small">Buang order ni?</span><button class="btn sm" type="button" data-eo="bno">Tak</button><button class="btn sm danger" type="button" data-eo="bdel" data-b="${esc(b.id)}">Ya, buang</button>`:`<button class="btn sm pri" type="button" data-eo="bin" data-b="${esc(b.id)}">Masuk jadual</button><button class="btn sm" type="button" data-eo="bask" data-b="${esc(b.id)}">Buang</button>`}</div></div>`).join('')}</div>`}
- const bRow=b=>({id:'b-'+b.id,bid:b.id,name:b.name||'',phone:np(b.phone||''),addr:b.addr||'',pc:postcodeOf(b.addr||''),pcAuto:true,qty:String(N(b.qty)||''),qty2:'',via:b.via||'',by:b.by||''});
+ const bRow=b=>({id:'b-'+b.id,bid:b.id,name:b.name||'',phone:np(b.phone||''),addr:b.addr||'',pc:postcodeOf(b.addr||''),pcAuto:true,qty:String(N(b.qty)||''),qty2:'',via:b.via||'',by:b.by||'',bts:Number(b.ts)||0});
  const rowOf=el=>{const tr=el.closest('tr');return tr&&rows.find(x=>x.id===tr.dataset.id)};
  function onInput(e){const t=e.target;
   if(t.id==='bxn'){PN=t.value;return}if(t.id==='bxv'){PV=t.value;return}
@@ -865,10 +865,11 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  async function saveOrders(list){if(role==='staff')return 0;const td=today(),it=IT();let n=0,noStok=0;
   const todo=list.filter(r=>!r.saved);
   const bad=await pool(todo,async r=>{const ph=np(r.phone),tot=qn(r.qty)+qn(r.qty2);
-   const dup=orders().find(o=>o.src==='wa'&&normPhone(o.cust&&o.cust.phone)===ph&&dayOf(o.ts)===td&&qtyOf(o)===tot);if(dup){r.saved=dup.id;if(r.bid)await delDoc('borang',r.bid).catch(()=>{});return}
-   const no=genNo(),ts=Date.now(),items=[];if(qn(r.qty))items.push({k:'m',name:it.m.name,qty:qn(r.qty)});if(qn(r.qty2))items.push({k:'h',name:it.h.name,qty:qn(r.qty2)});
-   await setDoc('orders',no,{no,ts,src:'wa',cust:{name:r.name.trim(),phone:ph,addr:r.addr.trim(),pc:r.pc},qty:tot,items,status:'packing',courier:'SPX Express',tracking:'',hist:[{s:'packing',ts}],updated:ts,...(r.bid?{borang:true,via:r.via||'customer',by:r.by||''}:{})});
-   r.saved=no;n++;if(r.bid){if(!await borangStok(no,r,td,ts))noStok++;await delDoc('borang',r.bid).catch(()=>{})}},6);
+   const bts=r.bid&&r.bts>0?r.bts:0,bd=bts?dayOf(bts):td;/* borang order keeps the day the form was sent, even if saved the next morning */
+   const dup=orders().find(o=>o.src==='wa'&&normPhone(o.cust&&o.cust.phone)===ph&&dayOf(o.ts)===bd&&qtyOf(o)===tot);if(dup){r.saved=dup.id;if(r.bid)await delDoc('borang',r.bid).catch(()=>{});return}
+   const no=genNo(bts||0),ts=bts||Date.now(),items=[];if(qn(r.qty))items.push({k:'m',name:it.m.name,qty:qn(r.qty)});if(qn(r.qty2))items.push({k:'h',name:it.h.name,qty:qn(r.qty2)});
+   await setDoc('orders',no,{no,ts,src:'wa',cust:{name:r.name.trim(),phone:ph,addr:r.addr.trim(),pc:r.pc},qty:tot,items,status:'packing',courier:'SPX Express',tracking:'',hist:[{s:'packing',ts}],updated:Date.now(),...(r.bid?{borang:true,via:r.via||'customer',by:r.by||''}:{})});
+   r.saved=no;n++;if(r.bid){if(!await borangStok(no,r,bd,ts))noStok++;await delDoc('borang',r.bid).catch(()=>{})}},6);
   if(bad)toast(`${bad} order gagal disimpan. Tekan sekali lagi.`);else if(noStok)toast(`${noStok} order borang disimpan, tapi stok tak dapat ditolak. Masukkan di Jualan Retail.`);return n}
  /* borang order = bottles out: customer link -> HQ, named link -> that leader or agent (Jualan Retail, postage). One record per order (id bo-<no>) */
  async function borangStok(no,r,d,ts){if(role!=='owner')return false;const by=String(r.by||'').trim(),t=r.via==='leader'&&by?'leader':r.via==='agent'?'agent':'retail';
