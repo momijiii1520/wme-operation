@@ -768,7 +768,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
    <div class="tbox"><table><thead><tr><th>#</th><th>Status</th><th>Nama</th><th>Telefon</th><th>Alamat</th><th>Poskod</th><th>Minyak</th><th>Habbatus</th><th>Negeri ikut poskod</th><th></th></tr></thead><tbody id="eo-tb"></tbody></table></div></section>
  </div>`}
  function mount(){root=$('#eo-root');
-  if(text===null){let d=null;try{d=localStorage.getItem(DK)}catch(e){}text=d||SAMPLE;rows=[...parse(text),...rows.filter(r=>r.bid)]}
+  if(text===null){let d=null;try{d=localStorage.getItem(DK)}catch(e){}text=d===null?SAMPLE:d;rows=[...parse(text),...rows.filter(r=>r.bid)]}
   $('#eo-paste').value=text;$('#eo-sample').hidden=text!==SAMPLE;
   root.addEventListener('input',onInput);root.addEventListener('click',onClick);root.addEventListener('focusout',onBlur);table()}
  function table(){const tb=$('#eo-tb');if(!tb)return;
@@ -839,6 +839,9 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
    <div class="small mono">${esc(b.phone)}</div><div class="small muted">${esc(b.addr)}</div><div class="small muted">${fDate(b.ts)} ${fTime(b.ts)}</div>
    <div class="row">${BDEL===b.id?`<span class="small">Buang order ni?</span><button class="btn sm" type="button" data-eo="bno">Tak</button><button class="btn sm danger" type="button" data-eo="bdel" data-b="${esc(b.id)}">Ya, buang</button>`:`<button class="btn sm pri" type="button" data-eo="bin" data-b="${esc(b.id)}">Masuk jadual</button><button class="btn sm" type="button" data-eo="bask" data-b="${esc(b.id)}">Buang</button>`}</div></div>`).join('')}</div>`}
  const bRow=b=>({id:'b-'+b.id,bid:b.id,name:b.name||'',phone:np(b.phone||''),addr:b.addr||'',pc:postcodeOf(b.addr||''),pcAuto:true,qty:String(N(b.qty)||''),qty2:'',via:b.via||'',by:b.by||'',bts:Number(b.ts)||0});
+ /* the made-up sample must never ride along with real borang orders */
+ function dropSample(){let d=text;if(d===null){try{d=localStorage.getItem(DK)}catch(e){}}
+  if(d!==null&&d!==SAMPLE)return;text='';try{localStorage.setItem(DK,'')}catch(e){}rows=rows.filter(r=>r.bid);const p=$('#eo-paste');if(p)p.value='';const sm=$('#eo-sample');if(sm)sm.hidden=true}
  const rowOf=el=>{const tr=el.closest('tr');return tr&&rows.find(x=>x.id===tr.dataset.id)};
  function onInput(e){const t=e.target;
   if(t.id==='bxn'){PN=t.value;return}if(t.id==='bxv'){PV=t.value;return}
@@ -850,9 +853,9 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
   tally()}
  function onBlur(e){if(e.target.dataset.k!=='phone')return;const r=rowOf(e.target);if(r){r.phone=np(r.phone);e.target.value=r.phone;tally()}}
  function onClick(e){const b=e.target.closest('[data-eo]');if(!b)return;const a=b.dataset.eo;
-  if(a==='clear'){text='';try{localStorage.setItem(DK,'')}catch(x){}const p=$('#eo-paste');p.value='';$('#eo-sample').hidden=true;rows=[];table();p.focus();return}
+  if(a==='clear'){text='';try{localStorage.setItem(DK,'')}catch(x){}const p=$('#eo-paste');p.value='';$('#eo-sample').hidden=true;rows=rows.filter(r=>r.bid);/* clearing the paste box must not throw away borang orders already approved into the table */table();inbox();p.focus();return}
   if(a==='del'){const r=rowOf(b);rows=rows.filter(x=>x!==r);table();return}
-  if(a==='bin'||a==='ball'){const L=a==='ball'?bList():bList().filter(x=>x.id===b.dataset.b);rows.push(...L.map(bRow));BDEL=null;table();inbox();toast(`${L.length} order masuk jadual Order`);return}
+  if(a==='bin'||a==='ball'){dropSample();const L=a==='ball'?bList():bList().filter(x=>x.id===b.dataset.b);rows.push(...L.map(bRow));BDEL=null;table();inbox();toast(`${L.length} order masuk jadual Order`);return}
   if(a==='lnew'){saveLinks({lk:rkey()},'Link leader baru dibuat. Link lama dah tak boleh guna.');return}
   if(a==='cnew'){const k=rkey();copy(bLink(k),'Link customer hari ni disalin');saveLinks({ck:k,cday:myDay()});return}
   if(a==='coff'){saveLinks({ck:'',cday:''},'Link customer ditutup');return}
