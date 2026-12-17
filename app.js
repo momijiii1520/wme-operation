@@ -814,12 +814,25 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
   const B=S.config.borang||{},P={...(B.p||{})};if(Object.values(P).some(x=>String(x.by).toLowerCase()===by.toLowerCase()))return toast(`${by} dah ada link.`);
   const k=rkey();P[k]={by,via:via==='agent'?'agent':'leader',ts:Date.now()};PN='';copy(bLink(k),`Link ${by} dibuat dan disalin`);saveLinks({p:P})}
  async function saveLinks(d,msg){const B=S.config.borang||{};try{await setDoc('config','borang',{...B,...d,updated:Date.now()});if(msg)toast(msg)}catch(e){fail(e)}inbox()}
+ /* payment from leaders to HQ: only a tick on the order (paid = time). It never touches stock: stock goes out when the order is moved into the table. */
+ const LRM=18;/* leader price per bottle (RM), same as the report */
+ let PAYO=new Set(),PAYC=null;
+ const leaderOrders=()=>orders().filter(o=>o.borang&&o.via==='leader'&&o.by);
+ function payHtml(){if(!isOwnerView())return'';const by={};leaderOrders().forEach(o=>{(by[o.by]=by[o.by]||[]).push(o)});
+  const un=n=>by[n].filter(o=>!o.paid).length,names=Object.keys(by).sort((a,b)=>un(b)-un(a)||a.localeCompare(b));if(!names.length)return'';
+  return `<div class="ch"><h2>💰 Bayaran leader</h2></div><p class="small muted" style="margin:0">Order leader yang dah masuk jadual. Tanda <b>dah bayar</b> bila leader bayar HQ. Ini tak ubah stok.</p>
+  <div class="bxl">${names.map(n=>{const L=by[n].slice().sort((a,b)=>(b.ts||0)-(a.ts||0)),U=L.filter(o=>!o.paid),bt=U.reduce((a,o)=>a+N(o.qty),0),open=PAYO.has(n);
+   return `<div class="bxi"><div class="bxt"><b>${esc(n)}</b>${U.length?`<span class="chip warn">${U.length} order belum bayar</span><span class="chip">${bt} botol · RM${bt*LRM}</span>`:`<span class="chip ok">Semua dah bayar</span>`}</div>
+   <div class="row">${PAYC===n?`<span class="small">Tanda ${U.length} order ${esc(n)} dah bayar?</span><button class="btn sm" type="button" data-eo="payno">Tak</button><button class="btn sm pri" type="button" data-eo="payyes" data-by="${esc(n)}">Ya, dah bayar</button>`:`${U.length?`<button class="btn sm pri" type="button" data-eo="payask" data-by="${esc(n)}">Tanda semua dah bayar</button>`:''}<button class="btn sm" type="button" data-eo="payopen" data-by="${esc(n)}">${open?'Tutup':'Lihat order'}</button>`}</div>
+   ${open?`<div class="bxl">${L.map(o=>`<div class="bxi"><div class="bxt"><b>${esc(o.cust&&o.cust.name||'-')}</b><span class="chip">${N(o.qty)} botol</span><span class="chip ${o.paid?'ok':'warn'}">${o.paid?'Dah bayar':'Belum bayar'}</span></div><div class="small mono">${esc(o.cust&&o.cust.phone||'')}</div><div class="small muted">${fDate(o.ts)}</div><div class="row"><button class="btn sm" type="button" data-eo="${o.paid?'payun':'payone'}" data-id="${esc(o.id)}">${o.paid?'Batal tanda':'Tanda dah bayar'}</button></div></div>`).join('')}</div>`:''}</div>`}).join('')}</div>`}
+ async function setPaid(L,on){const ts=Date.now();try{await Promise.all(L.map(o=>{const {id,...d}=o,n={...d,updated:ts};if(on)n.paid=ts;else delete n.paid;return setDoc('orders',id,n)}));toast(on?`${L.length} order ditanda dah bayar`:'Tanda bayar dibatalkan')}catch(e){fail(e)}inbox()}
  const count=()=>bList().length;
  function page(){return `<div class="stack" id="bg-root"><div class="head"><div><h1>Borang Order</h1><p>Order yang customer, leader & agent isi sendiri</p></div></div>
-  <div class="bgwait" id="bg-wait"></div><section class="card bx" id="eo-bx"></section><section class="card bx" id="bg-links"></section></div>`}
+  <div class="bgwait" id="bg-wait"></div><section class="card bx" id="eo-bx"></section><section class="card bx" id="bg-pay" hidden></section><section class="card bx" id="bg-links"></section></div>`}
  function inbox(){const el=$('#eo-bx');if(!el)return;if(isOwnerView()&&(S.config.borang||{}).lk){saveLinks({lk:''});return}/* old shared leader link retired: kill it */const L=bList(),K=links(),lk=$('#bg-links');
   const inT=rows.filter(r=>r.bid&&!r.saved).length,w=$('#bg-wait');if(w)w.innerHTML=inT?`<a class="bxban ok" href="#order">✅ <b>${inT} order borang dah dalam jadual Order</b><span>Buka Order & Excel →</span></a>`:'';
   if(lk){lk.hidden=!K;lk.innerHTML=K?`<div class="ch"><h2>🔗 Link borang</h2></div>${K}`:''}
+  const pp=$('#bg-pay');if(pp){const h=payHtml();pp.hidden=!h;pp.innerHTML=h}
   el.innerHTML=`<div class="ch"><h2>📥 Order baru${L.length?` <span class="chip info">${L.length}</span>`:''}</h2>${L.length?`<button class="btn sm pri" type="button" data-eo="ball">Masuk semua ke jadual</button>`:''}</div>
   ${L.length?`<p class="small muted" style="margin:0">Tekan <b>Masuk jadual</b>, kemudian buka tab Order untuk simpan & muat turun Excel SPX.</p>`:`<p class="small muted" style="margin:0">Belum ada order baru dari borang. 🌸</p>`}
   <div class="bxl">${L.map(b=>`<div class="bxi"><div class="bxt"><b>${esc(b.name)}</b><span class="chip">${N(b.qty)} botol</span>${VIA[b.via]?`<span class="chip info">${VIA[b.via]}: ${esc(b.by)}</span>`:''}</div>
@@ -854,6 +867,10 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
    const d=np(inp.value);if(d&&!/^01\d{8,9}$/.test(d))return toast('No WhatsApp tak sah. Contoh: 012-345 6789');P[b.dataset.k]={...x,wa:d};saveLinks({p:P},d?`No WhatsApp ${x.by} disimpan`:`No WhatsApp ${x.by} dibuang`);return}
   if(a==='pask'){PDEL=b.dataset.k;inbox();return}if(a==='pno'){PDEL=null;inbox();return}
   if(a==='pdel'){const B=S.config.borang||{},P={...(B.p||{})},x=P[b.dataset.k];delete P[b.dataset.k];PDEL=null;saveLinks({p:P},x?`Link ${x.by} dipadam`:'');return}
+  if(a==='payopen'){const n=b.dataset.by;if(PAYO.has(n))PAYO.delete(n);else PAYO.add(n);inbox();return}
+  if(a==='payask'){PAYC=b.dataset.by;inbox();return}if(a==='payno'){PAYC=null;inbox();return}
+  if(a==='payyes'){const n=b.dataset.by;PAYC=null;setPaid(leaderOrders().filter(o=>o.by===n&&!o.paid),true);return}
+  if(a==='payone'||a==='payun'){const o=S.orders[b.dataset.id];if(o)setPaid([{id:b.dataset.id,...o}],a==='payone');return}
   if(a==='bask'){BDEL=b.dataset.b;inbox();return}if(a==='bno'){BDEL=null;inbox();return}
   if(a==='bdel'){const id=b.dataset.b;BDEL=null;delDoc('borang',id).then(()=>{toast('Order borang dibuang');tally()}).catch(fail);return}
   ({xlsx,tsv,note})[a]&&({xlsx,tsv,note})[a]()}
