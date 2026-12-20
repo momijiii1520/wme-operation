@@ -91,7 +91,13 @@ revoke all on function public.borang_hantar(text, text, text, text, integer, tex
 grant execute on function public.borang_hantar(text, text, text, text, integer, text, text), public.borang_info(text) to anon, authenticated;
 
 -- 4. Leader summary page: a private key per leader (p[link].sk, separate from the order link, so customers never see it).
---    Returns only that leader's orders: customer name, phone and bottles, date, status, and whether the leader has paid HQ. No address (leaders know their customers by phone number).
+--    Returns only that leader's orders: customer name, phone and bottles, date, status, whether the leader has paid HQ, and east/west (for postage). No address (leaders know their customers by phone number).
+-- East Malaysia (Labuan 87xxx, Sabah 88-91xxx, Sarawak 93-98xxx) pays the higher postage. Only this yes/no goes to the leader, never the postcode.
+create or replace function public.pc_timur(p text) returns boolean
+language sql immutable set search_path = public as $$
+  select case when p ~ '^\d{5}$' then (p::int between 87000 and 91999) or (p::int between 93000 and 98999) else false end
+$$;
+
 create or replace function public.leader_orders(p_key text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare who text; res jsonb;
@@ -103,10 +109,11 @@ begin
     limit 1;
   if who is null then return '{"ok":false}'::jsonb; end if;
   select coalesce(jsonb_agg(to_jsonb(o) order by o.ts desc), '[]'::jsonb) into res from (
-    select (data->>'ts')::bigint as ts, 'Order baru' as status, data->>'name' as name, data->>'phone' as phone, (data->>'qty')::numeric::int as qty, false as paid
+    select (data->>'ts')::bigint as ts, 'Order baru' as status, data->>'name' as name, data->>'phone' as phone, (data->>'qty')::numeric::int as qty, false as paid, public.pc_timur(substring(data->>'addr' from '.*\y(\d{5})\y')) as east
       from public.docs where col = 'borang' and data->>'via' = 'leader' and data->>'by' = who
     union all
-    select (data->>'ts')::bigint, 'Dalam jadual', data->'cust'->>'name', data->'cust'->>'phone', (data->>'qty')::numeric::int, (data->>'paid') is not null
+    select (data->>'ts')::bigint, 'Dalam jadual', data->'cust'->>'name', data->'cust'->>'phone', (data->>'qty')::numeric::int, (data->>'paid') is not null,
+           public.pc_timur(coalesce(nullif(data->'cust'->>'pc', ''), substring(data->'cust'->>'addr' from '.*\y(\d{5})\y')))
       from public.docs where col = 'orders' and data->>'borang' = 'true' and data->>'via' = 'leader' and data->>'by' = who
   ) o;
   return jsonb_build_object('ok', true, 'by', who, 'orders', res);

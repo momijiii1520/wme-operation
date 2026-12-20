@@ -816,15 +816,20 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  async function saveLinks(d,msg){const B=S.config.borang||{};try{await setDoc('config','borang',{...B,...d,updated:Date.now()});if(msg)toast(msg)}catch(e){fail(e)}inbox()}
  /* payment from leaders to HQ: only a tick on the order (paid = time). It never touches stock: stock goes out when the order is moved into the table. */
  const LRM=18;/* leader price per bottle (RM), same as the report */
+ /* postage per order (one parcel per customer) by bottles in that order; East Malaysia = Labuan 87xxx, Sabah 88-91xxx, Sarawak 93-98xxx. Same table as the leader summary page */
+ const POST={w:[[10,8],[30,12],[50,16],[100,20]],e:[[10,15],[30,19],[50,23],[100,27]]};
+ const eastPc=pc=>{const n=parseInt(String(pc||'').slice(0,5),10);return(n>=87000&&n<=91999)||(n>=93000&&n<=98999)};
+ const postRM=(q,e)=>{const t=e?POST.e:POST.w;for(const [m,p] of t)if(q<=m)return p;return t[t.length-1][1]};
+ const orderRM=o=>{const q=N(o.qty);return q*LRM+postRM(q,eastPc(o.cust&&o.cust.pc))};
  let PAYO=new Set(),PAYC=null;
  const leaderOrders=()=>orders().filter(o=>o.borang&&o.via==='leader'&&o.by);
  function payHtml(){if(!isOwnerView())return'';const by={};leaderOrders().forEach(o=>{(by[o.by]=by[o.by]||[]).push(o)});
   const un=n=>by[n].filter(o=>!o.paid).length,names=Object.keys(by).sort((a,b)=>un(b)-un(a)||a.localeCompare(b));if(!names.length)return'';
   return `<div class="ch"><h2>💰 Bayaran leader</h2></div><p class="small muted" style="margin:0">Order leader yang dah masuk jadual. Tanda <b>dah bayar</b> bila leader bayar HQ. Ini tak ubah stok.</p>
-  <div class="bxl">${names.map(n=>{const L=by[n].slice().sort((a,b)=>(b.ts||0)-(a.ts||0)),U=L.filter(o=>!o.paid),bt=U.reduce((a,o)=>a+N(o.qty),0),open=PAYO.has(n);
-   return `<div class="bxi"><div class="bxt"><b>${esc(n)}</b>${U.length?`<span class="chip warn">${U.length} order belum bayar</span><span class="chip">${bt} botol · RM${bt*LRM}</span>`:`<span class="chip ok">Semua dah bayar</span>`}</div>
+  <div class="bxl">${names.map(n=>{const L=by[n].slice().sort((a,b)=>(b.ts||0)-(a.ts||0)),U=L.filter(o=>!o.paid),bt=U.reduce((a,o)=>a+N(o.qty),0),rm=U.reduce((a,o)=>a+orderRM(o),0),open=PAYO.has(n);
+   return `<div class="bxi"><div class="bxt"><b>${esc(n)}</b>${U.length?`<span class="chip warn">${U.length} order belum bayar</span><span class="chip">${bt} botol · RM${rm} (termasuk postage)</span>`:`<span class="chip ok">Semua dah bayar</span>`}</div>
    <div class="row">${PAYC===n?`<span class="small">Tanda ${U.length} order ${esc(n)} dah bayar?</span><button class="btn sm" type="button" data-eo="payno">Tak</button><button class="btn sm pri" type="button" data-eo="payyes" data-by="${esc(n)}">Ya, dah bayar</button>`:`${U.length?`<button class="btn sm pri" type="button" data-eo="payask" data-by="${esc(n)}">Tanda semua dah bayar</button>`:''}<button class="btn sm" type="button" data-eo="payopen" data-by="${esc(n)}">${open?'Tutup':'Lihat order'}</button>`}</div>
-   ${open?`<div class="bxl">${L.map(o=>`<div class="bxi"><div class="bxt"><b>${esc(o.cust&&o.cust.name||'-')}</b><span class="chip">${N(o.qty)} botol</span><span class="chip ${o.paid?'ok':'warn'}">${o.paid?'Dah bayar':'Belum bayar'}</span></div><div class="small mono">${esc(o.cust&&o.cust.phone||'')}</div><div class="small muted">${fDate(o.ts)}</div><div class="row"><button class="btn sm" type="button" data-eo="${o.paid?'payun':'payone'}" data-id="${esc(o.id)}">${o.paid?'Batal tanda':'Tanda dah bayar'}</button></div></div>`).join('')}</div>`:''}</div>`}).join('')}</div>`}
+   ${open?`<div class="bxl">${L.map(o=>`<div class="bxi"><div class="bxt"><b>${esc(o.cust&&o.cust.name||'-')}</b><span class="chip">${N(o.qty)} botol</span><span class="chip">RM${orderRM(o)}</span><span class="chip ${o.paid?'ok':'warn'}">${o.paid?'Dah bayar':'Belum bayar'}</span></div><div class="small mono">${esc(o.cust&&o.cust.phone||'')}</div><div class="small muted">${fDate(o.ts)}</div><div class="row"><button class="btn sm" type="button" data-eo="${o.paid?'payun':'payone'}" data-id="${esc(o.id)}">${o.paid?'Batal tanda':'Tanda dah bayar'}</button></div></div>`).join('')}</div>`:''}</div>`}).join('')}</div>`}
  async function setPaid(L,on){const ts=Date.now();try{await Promise.all(L.map(o=>{const {id,...d}=o,n={...d,updated:ts};if(on)n.paid=ts;else delete n.paid;return setDoc('orders',id,n)}));toast(on?`${L.length} order ditanda dah bayar`:'Tanda bayar dibatalkan')}catch(e){fail(e)}inbox()}
  const count=()=>bList().length;
  function page(){return `<div class="stack" id="bg-root"><div class="head"><div><h1>Borang Order</h1><p>Order yang customer, leader & agent isi sendiri</p></div></div>
