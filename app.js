@@ -535,7 +535,7 @@ async function copyCode(){if(!PCODE)await buildCode();const ok=await copy(PCODE,
 /* ================= TETAPAN (owner) ================= */
 let CF=null,LOGO_UP=false,RST=null;
 /* ---------- Customer ulangan: who hasn't ordered in a while ---------- */
-let CU={d:30,only:false,q:'',nd:90};
+let CU={d:30,only:false,q:'',nd:90,dq:'',df:'all',dm:30};
 /* state from a Malaysian postcode (first two digits), else from the address text */
 const NEG=[['Perlis',[1,2]],['Kedah',[5,9]],['Pulau Pinang',[10,14]],['Kelantan',[15,18]],['Terengganu',[20,24]],['Pahang',[25,28],[39,39],[49,49]],['Perak',[30,36]],['Selangor',[40,48],[63,64],[68,68]],['Kuala Lumpur',[50,60]],['Putrajaya',[62,62]],['Negeri Sembilan',[70,73]],['Melaka',[75,78]],['Johor',[79,86]],['Labuan',[87,87]],['Sabah',[88,91]],['Sarawak',[93,98]]];
 const NEGW=[['Pulau Pinang',/pulau pinang|penang|p\.? ?pinang/],['Negeri Sembilan',/negeri sembilan|n\.? ?sembilan/],['Kuala Lumpur',/kuala lumpur|\bkl\b|w\.?p\.? ?kuala/],['Putrajaya',/putrajaya/],['Labuan',/labuan/],['Perlis',/perlis/],['Kedah',/kedah/],['Kelantan',/kelantan/],['Terengganu',/terengganu/],['Pahang',/pahang/],['Perak',/perak/],['Selangor',/selangor/],['Melaka',/melaka|malacca/],['Johor',/johor/],['Sabah',/sabah/],['Sarawak',/sarawak/]];
@@ -563,6 +563,32 @@ function custList(){const m={};
  for(const o of orders()){if(o.status==='cancelled'||!o.cust)continue;const ph=normPhone(o.cust.phone);if(ph.length<9)continue;
   const c=m[ph]||(m[ph]={ph,name:'',n:0,q:0,last:0,first:Infinity});c.n++;c.q+=qtyOf(o);if(o.ts>c.last){c.last=o.ts;c.name=(o.cust.name||'').trim()||c.name}c.first=Math.min(c.first,o.ts)}
  return Object.values(m)}
+/* customer database: every customer with full details (name, phone, address), from all saved orders */
+const CDF=[['all','Semua'],['hq','Link HQ'],['leader','Leader'],['agent','Agent'],['wa','WhatsApp']];
+const srcOf=o=>o.borang?(o.via==='leader'?'leader':o.via==='agent'?'agent':'hq'):'wa';
+function dbList(){const m={};
+ for(const o of orders()){if(o.status==='cancelled'||!o.cust)continue;const ph=normPhone(o.cust.phone);if(ph.length<9)continue;
+  const c=m[ph]||(m[ph]={ph,name:'',addr:'',n:0,q:0,last:0,src:new Set(),by:new Set()});
+  c.n++;c.q+=qtyOf(o);c.src.add(srcOf(o));if(o.borang&&o.by)c.by.add(o.by);
+  if(o.ts>=c.last){c.last=o.ts;c.name=(o.cust.name||'').trim()||c.name;c.addr=String(o.cust.addr||'').trim()||c.addr}}
+ return Object.values(m).sort((a,b)=>b.last-a.last)}
+function dbCard(){const all=dbList(),q=CU.dq.trim().toLowerCase(),qd=q.replace(/\D/g,'');
+ const cnt=k=>k==='all'?all.length:all.filter(c=>c.src.has(k)).length;
+ const L=all.filter(c=>(CU.df==='all'||c.src.has(CU.df))&&(!q||c.name.toLowerCase().includes(q)||c.addr.toLowerCase().includes(q)||(qd&&c.ph.includes(qd))));
+ const tag={hq:'Link HQ',leader:'Leader',agent:'Agent',wa:'WhatsApp'},show=L.slice(0,CU.dm);
+ return `<section class="card"><div class="ch"><h2>Database customer 📇</h2><span class="chip">${L.length} orang</span></div>
+  <p class="small muted" style="margin:0">Nama, no telefon dan alamat penuh semua customer, dari order yang dah masuk jadual.</p>
+  <div class="row" style="flex-wrap:wrap;gap:6px">${CDF.map(([k,l])=>`<button class="btn sm ${CU.df===k?'pri':''}" data-act="cdf" data-v="${k}">${l} ${cnt(k)}</button>`).join('')}</div>
+  <input id="cdq" class="in" type="search" placeholder="Cari nama, no telefon atau alamat" value="${esc(CU.dq)}" autocomplete="off">
+  ${show.length?`<div class="cul">${show.map(c=>`<div class="cu"><div class="cui"><b>${esc(c.name||c.ph)}</b>
+    <span class="small">📞 ${esc(c.ph)}</span>
+    <span class="small">📍 ${esc(c.addr||'Tiada alamat')}</span>
+    <span class="small muted">${c.n} order · ${c.q} botol · terakhir ${fDate(c.last)}</span>
+    <span class="row" style="flex-wrap:wrap;gap:4px">${[...c.src].map(s=>`<span class="chip ${s==='hq'?'ok':'info'}">${tag[s]}</span>`).join('')}${[...c.by].map(b=>`<span class="chip">${esc(b)}</span>`).join('')}</span></div>
+   <div class="row" style="flex-direction:column;gap:6px"><a class="btn sm wa" href="https://wa.me/${waNum(c.ph)}" target="_blank" rel="noopener">${I.wa}WhatsApp</a><button class="btn sm" type="button" data-act="cdcopy" data-ph="${c.ph}">${I.copy}Salin</button></div></div>`).join('')}</div>
+   ${L.length>show.length?`<div class="row"><button class="btn sm" data-act="cdmore">Tunjuk lagi (${L.length-show.length})</button></div>`:''}`
+  :`<p class="small muted" style="margin:0">${all.length?'Tiada customer sepadan.':'Belum ada customer dalam sistem.'}</p>`}
+ </section>`}
 function vCustomer(){const all=custList(),now=Date.now(),D=864e5,fu=JSON.parse(lsGet('wme-fu','{}')||'{}');
  const rep=all.filter(c=>c.n>=2).length,idle=all.filter(c=>now-c.last>=CU.d*D);
  const q=CU.q.trim().toLowerCase();
@@ -579,6 +605,7 @@ function vCustomer(){const all=custList(),now=Date.now(),D=864e5,fu=JSON.parse(l
   <div class="dt t3"><span class="dl">Lama tak order</span><b>${idle.length}</b><span class="ds">lebih ${CU.d} hari</span></div>
   <div class="dt t4"><span class="dl">Dah WhatsApp</span><b>${idle.filter(c=>fu[c.ph]&&fu[c.ph]>c.last).length}</b><span class="ds">dari senarai ni</span></div>
  </div>
+ ${dbCard()}
  ${negeriCard()}
  <section class="card"><div class="ch"><h2>Senarai follow up</h2><span class="chip">${L.length} orang</span></div>
   <div class="row" style="flex-wrap:wrap;gap:6px">${[30,60,90].map(d=>`<button class="btn sm ${CU.d===d?'pri':''}" data-act="cud" data-v="${d}">Lebih ${d} hari</button>`).join('')}
@@ -939,6 +966,8 @@ document.addEventListener('click',e=>{
  if(t.dataset.del){const id=t.dataset.del,col=t.dataset.col==='masuk'?'masuk':'stok';DEL=null;delDoc(col,id).then(()=>{toast('Rekod dipadam');paint()}).catch(fail);return}
  const a=t.dataset.act;
  ({fu:()=>{const f=JSON.parse(lsGet('wme-fu','{}')||'{}');f[t.dataset.ph]=Date.now();lsSet('wme-fu',JSON.stringify(f));setTimeout(paint,300)},
+  cdf:()=>{CU.df=t.dataset.v;CU.dm=30;paint()},cdmore:()=>{CU.dm+=30;paint()},
+  cdcopy:()=>{const c=dbList().find(x=>x.ph===t.dataset.ph);if(c)copy(`${c.name}\n${c.ph}\n${c.addr}`,'Butiran customer disalin')},
   cud:()=>{CU.d=+t.dataset.v;paint()},cund:()=>{CU.nd=+t.dataset.v;paint()},cuonly:()=>{CU.only=!CU.only;paint()},cureset:()=>{lsSet('wme-fu-msg',FU_DEF);paint()},
   copyportal:()=>copy(PORTAL,'Link portal disalin'),login:doLogin,logout:doLogout,menu:()=>setMenu(!document.body.classList.contains('mopen')),menuclose:()=>setMenu(false),
   close:()=>{SH=null;M=null;delete $('#modal').dataset.keep;renderModal();if(later){later=false;paint()}},
@@ -957,6 +986,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.id&&t.id.startsWith('sh-')&&SH){readSheet();if(SH.t==='tiktok'){const B=tkNames().reduce((a,_,i)=>a+botol((SH.L||{})[i]),0);const el=$('#sh-tot');if(el)el.textContent=`${B} botol`}return}
  if(t.id==='f-phone'){F.phone=t.value;F.dupOk=false;return}if(t.id==='f-name'){F.name=t.value;return}if(t.id==='f-qty'){F.qty=t.value;return}if(t.id==='f-trk'){F.trk=t.value;F.dupOk=false;return}
  if(t.id==='cuq'){CU.q=t.value;const p=t.selectionStart;paint();const n=$('#cuq');if(n){n.focus();n.setSelectionRange(p,p)}return}
+ if(t.id==='cdq'){CU.dq=t.value;CU.dm=30;const p=t.selectionStart;paint();const n=$('#cdq');if(n){n.focus();n.setSelectionRange(p,p)}return}
  if(t.id==='cumsg'){lsSet('wme-fu-msg',t.value);return}
  if(t.id==='q'){Q=t.value;const p=t.selectionStart;paint();const n=$('#q');if(n){n.focus();n.setSelectionRange(p,p)}return}
  if(t.dataset.e&&M&&M.e){M.e[t.dataset.e]=t.value;return}
