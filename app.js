@@ -309,8 +309,8 @@ function leaderSales(){const T=tot(MON,'m'),m={};leaderNames().forEach(n=>{m[n]=
  for(const [n,v] of Object.entries(T.people)){if(n==='HQ')continue;manual+=v.manual;m[n]=(m[n]||0)+v.tiktok+v.shopee+v.manual}
  if(T.leader>manual)m['Tiada nama']=T.leader-manual;
  const L=Object.entries(m).sort((a,b)=>b[1]-a[1]),tt=L.reduce((a,x)=>a+x[1],0);
- return `<div class="gch"><h3>Jualan ikut leader</h3>
- <ul class="lb">${L.map(([n,v])=>`<li><b>${esc(n)}</b><span class="lv">${v} botol</span></li>`).join('')}<li class="p1"><b>Total keseluruhan</b><span class="lv">${tt} botol</span></li></ul></div>`}
+ return `<div class="gch"><div class="ch"><h3>Jualan ikut leader</h3><span class="chip">Total ${tt} botol</span></div>
+ <ul class="ldg">${L.map(([n,v])=>`<li${v?'':' class="z"'}><span>${esc(n)}</span><b>${v}</b></li>`).join('')}</ul></div>`}
 function monthCard(owner){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pad(new Date(y,m,0).getDate()),cur=MON===today().slice(0,7);
  const T=tot(MON,'m'),B=bakiAt('m',last);
  const why=list=>list.filter(w=>T.why[w]).map(w=>`${esc(w)} ${T.why[w]}`).join(' · ');
