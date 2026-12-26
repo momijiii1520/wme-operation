@@ -822,13 +822,13 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  /* orders sent from the public form (borang) wait here until moved into the table */
  let BDEL=null;const VIA={leader:'Leader',agent:'Agent'};
  const bList=()=>{const inT=new Set(rows.map(r=>r.bid).filter(Boolean));return Object.entries(S.borang||{}).map(([id,b])=>({id,...b})).filter(b=>!inT.has(b.id)).sort((a,b)=>(a.ts||0)-(b.ts||0))};
- /* secret form links: leader link stays until changed; customer link only works on the Malaysian day it was made */
+ /* secret form links: every link (HQ/customer and leader/agent) stays the same until the owner closes or changes it */
  const myDay=()=>new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
  const rkey=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',v=crypto.getRandomValues(new Uint8Array(24));return Array.from(v,x=>a[x%a.length]).join('')};
  const bLink=k=>PORTAL+'order/#'+k;
- function links(){if(!isOwnerView())return'';const B=S.config.borang||{},cOn=B.ck&&B.cday===myDay();
+ function links(){if(!isOwnerView())return'';const B=S.config.borang||{},cOn=!!B.ck;
   return `<div class="bxk">
-   <div class="bxr"><div><b>🛍️ Link customer</b><span class="small muted">${cOn?'Aktif hari ni, tamat 12 malam':'Tiada link aktif hari ni'}</span></div><div class="row">${cOn?`<button class="btn sm pri" type="button" data-eo="ccopy">${I.copy}Salin</button><button class="btn sm" type="button" data-eo="coff">Tutup</button>`:`<button class="btn sm pri" type="button" data-eo="cnew">Buat link hari ni</button>`}</div></div>${people(B)}</div>`}
+   <div class="bxr"><div><b>🛍️ Link HQ (customer)</b><span class="small muted">${cOn?'Link kekal sama, tak tamat':'Tiada link aktif'}</span></div><div class="row">${cOn?(PDEL==='hq'?`<span class="small">Tutup? Link ni mati terus.</span><button class="btn sm" type="button" data-eo="pno">Tak</button><button class="btn sm danger" type="button" data-eo="coff">Ya, tutup</button>`:`<button class="btn sm pri" type="button" data-eo="ccopy">${I.copy}Salin</button><button class="btn sm" type="button" data-eo="pask" data-k="hq">Tutup</button>`):`<button class="btn sm pri" type="button" data-eo="cnew">Buat link</button>`}</div></div>${people(B)}</div>`}
  /* personal links: each leader/agent shares their own link with their own customers; orders arrive tagged with that name */
  let PO=false,PN='',PV='leader',PDEL=null;const root2=()=>$('#bg-root')||document;
  const pList=B=>Object.entries(B.p&&typeof B.p==='object'?B.p:{}).map(([k,v])=>({k,...v})).sort((a,b)=>String(a.by).localeCompare(String(b.by)));
@@ -890,9 +890,9 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
   if(a==='del'){const r=rowOf(b);rows=rows.filter(x=>x!==r);table();return}
   if(a==='bin'||a==='ball'){dropSample();const L=a==='ball'?bList():bList().filter(x=>x.id===b.dataset.b);rows.push(...L.map(bRow));BDEL=null;table();inbox();toast(`${L.length} order masuk jadual Order`);return}
   if(a==='lnew'){saveLinks({lk:rkey()},'Link leader baru dibuat. Link lama dah tak boleh guna.');return}
-  if(a==='cnew'){const k=rkey();copy(bLink(k),'Link customer hari ni disalin');saveLinks({ck:k,cday:myDay()});return}
-  if(a==='coff'){saveLinks({ck:'',cday:''},'Link customer ditutup');return}
-  if(a==='lcopy'||a==='ccopy'){const B=S.config.borang||{};copy(bLink(a==='lcopy'?B.lk:B.ck),a==='lcopy'?'Link leader disalin':'Link customer disalin');return}
+  if(a==='cnew'){const k=rkey();copy(bLink(k),'Link HQ disalin');saveLinks({ck:k,cday:myDay()});return}
+  if(a==='coff'){PDEL=null;saveLinks({ck:'',cday:''},'Link HQ ditutup');return}
+  if(a==='lcopy'||a==='ccopy'){const B=S.config.borang||{};copy(bLink(a==='lcopy'?B.lk:B.ck),a==='lcopy'?'Link leader disalin':'Link HQ disalin');return}
   if(a==='ptog'){PO=!PO;PDEL=null;inbox();return}
   if(a==='padd1'){addPerson(b.dataset.n,'leader');return}
   if(a==='padd'){const n=$('#bxn'),v=$('#bxv');PV=v?v.value:'leader';addPerson(n?n.value:'',PV);return}

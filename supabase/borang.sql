@@ -1,7 +1,7 @@
 -- WME Operation: public order form ("Borang Order").
 -- Customers, leaders and agents fill in name, address, phone and bottles. Each one lands in the app's
 -- Order page under "Order dari borang", waiting for the owner to accept it into the SPX table.
--- Links: a leader link (fixed until changed) and a customer link that expires every midnight.
+-- Links: a leader link and a customer (HQ) link, both fixed until the owner closes or changes them.
 -- Paste the whole file into Supabase > SQL Editor > Run. Safe to run more than once.
 --
 -- Security: the public (anon) can ONLY call borang_hantar(), borang_info() and leader_orders() (leader summary, by private key).
@@ -21,7 +21,7 @@ create policy "order delete borang" on public.docs for delete to authenticated
 
 -- 2. Send one order from the form. Returns {"ok":true} or {"ok":false,"e":"<reason>"}.
 -- Two secret links, made in the app (Order page > Link borang), kept in docs config/'borang':
---   lk = leader link key (stays until the owner changes it), ck = customer link key valid only on day cday,
+--   lk = leader link key (stays until the owner changes it), ck = customer (HQ) link key (stays until the owner closes it),
 --   p  = personal links {key: {"by": name, "via": "leader"|"agent"}}: a leader/agent shares it with their own customers.
 create or replace function public.borang_jenis(p_key text) returns text
 language sql stable security definer set search_path = public as $$
@@ -30,7 +30,7 @@ language sql stable security definer set search_path = public as $$
     when c.data->>'lk' = p_key then 'leader'
     when jsonb_typeof(c.data->'p') = 'object' and c.data->'p' ? p_key
          and c.data->'p'->p_key->>'via' in ('leader','agent') and length(coalesce(c.data->'p'->p_key->>'by','')) >= 2 then 'orang'
-    when c.data->>'ck' = p_key and c.data->>'cday' = to_char(now() at time zone 'Asia/Kuala_Lumpur', 'YYYY-MM-DD') then 'customer'
+    when c.data->>'ck' = p_key then 'customer'
     else 'none' end
   from (select (select data from public.docs where col = 'config' and id = 'borang') as data) c
 $$;
