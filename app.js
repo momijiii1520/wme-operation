@@ -208,8 +208,6 @@ const dayBack2=n=>{const d=new Date();d.setDate(d.getDate()-n);return dayOf(d.ge
 const lastDays=n=>Array.from({length:n},(_,i)=>{const d=dayBack2(n-1-i);return{d,v:outOf(tot(d,'m'))}});
 /* how long the stock lasts at the last 14 days' pace */
 function forecast(bk){const v=lastDays(14).reduce((a,x)=>a+x.v,0)/14;if(!(v>0)||bk<=0)return null;const days=Math.floor(bk/v),end=new Date();end.setDate(end.getDate()+days);return{days,avg:v,end:end.getTime()}}
-/* leaders' bottles (TikTok + Shopee + own retail) over the last 7 days */
-function leaderBoard(){const m={};lastDays(7).forEach(({d})=>{const P=tot(d,'m').people;for(const[n,v]of Object.entries(P)){if(n==='HQ'||n==='Lain-lain')continue;m[n]=(m[n]||0)+v.tiktok+v.shopee+v.manual}});return Object.entries(m).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1])}
 let CONF=false;
 function confetti(){if(CONF)return;CONF=true;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const box=document.createElement('div');box.className='confetti';box.setAttribute('aria-hidden','true');
@@ -222,7 +220,7 @@ function vKerja(){
  const noTrk=os.filter(o=>!o.tracking&&o.status!=='cancelled'&&o.status!=='delivered');
  const late=noTrk.filter(o=>Date.now()-o.ts>3*864e5);
  const old=oldInfo(),bk=baki('m'),low=bk<=(c.low||0);
- const hTd=outOf(tot(td,'m')),hMon=outOf(tot(td.slice(0,7),'m')),fc=forecast(bk),L7=lastDays(7),LB=leaderBoard().slice(0,3);
+ const hTd=outOf(tot(td,'m')),hMon=outOf(tot(td.slice(0,7),'m')),fc=forecast(bk),L7=lastDays(7);
  const tgt=N(c.target),pct=tgt?Math.min(100,Math.round(hMon/tgt*100)):0,dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),left=dim-now.getDate()+1;
  if(tgt&&hMon>=tgt){const k='wme-conf-'+td.slice(0,7);let seen=false;try{seen=localStorage.getItem(k)==='1';localStorage.setItem(k,'1')}catch(e){}if(!seen)setTimeout(confetti,400)}
  const hr=now.getHours(),salam=hr<12?'Selamat Pagi':hr<14?'Selamat Tengah Hari':hr<19?'Selamat Petang':'Selamat Malam';
@@ -248,13 +246,9 @@ function vKerja(){
   ${tile('t3',I.stok,'Baki stok',bk,low?'stok rendah!':fc?'cukup ±'+fc.days+' hari':'botol di tangan')}
   ${tile('t4',I.order,'Order hari ini',savedToday,'order WhatsApp')}
  </div>
- <div class="dtwo">
  <section class="card dcard"><div class="ch"><h2 class="dh2">Jualan 7 hari</h2><span class="chip">${L7.reduce((a,x)=>a+x.v,0)} botol</span></div>
   ${(()=>{const mx=Math.max(1,...L7.map(x=>x.v));return `<div class="w7">${L7.map(x=>{const[y,m,d]=x.d.split('-').map(Number),wd=['Ahd','Isn','Sel','Rab','Kha','Jum','Sab'][new Date(y,m-1,d).getDay()];return `<div class="w7c ${x.d===td?'on':''}"><span class="w7v">${x.v}</span><span class="w7b" style="height:${Math.max(4,Math.round(x.v/mx*100))}%"></span><span class="w7d">${x.d===td?'Hari ni':wd}</span></div>`}).join('')}</div>`})()}
  </section>
- <section class="card dcard"><div class="ch"><h2 class="dh2">Juara leader 🏆</h2><span class="chip">7 hari</span></div>
-  ${LB.length?`<ol class="lb">${LB.map(([n,v],i)=>`<li class="p${i+1}"><span class="md">${['🥇','🥈','🥉'][i]}</span><b>${esc(n)}</b><span class="lv">${v} botol</span></li>`).join('')}</ol>`:'<p class="small muted" style="margin:0">Belum ada jualan leader dalam 7 hari ni.</p>'}
- </section></div>
  <section class="card dcard"><h2 class="dh2">Nak buat apa hari ni?</h2><div class="dacts">
   ${act('data-go="order"',I.order,'Order WhatsApp → SPX','Key in order, jana fail SPX','')}
   ${act('data-go="tracking"',I.tracking,'Import tracking dari SPX',noTrk.length?noTrk.length+' order belum ada tracking':'Semua order ada tracking',noTrk.length?`<span class="chip warn">${noTrk.length}</span>`:'')}
@@ -310,25 +304,19 @@ const delBtn=e=>viaSpx(e)||(e.col==='masuk'&&staffView())?'':DEL===e.id?`<span><
 let MON=today().slice(0,7);
 const BLF=['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
 function monShift(n){const [y,m]=MON.split('-').map(Number);const d=new Date(y,m-1+n,1);MON=d.getFullYear()+'-'+pad(d.getMonth()+1)}
-/* daily sales chart (owner): bottles out per day, stacked HQ / Agent / Leader */
-let GDAY=null;
-const GC=[['hq','HQ','var(--leaf)'],['agent','Agent','var(--gold)'],['leader','Leader','var(--info)']];
-function salesChart(y,m,cur){const n=new Date(y,m,0).getDate(),upto=cur?+today().slice(8,10):n;
- const D=[];for(let i=1;i<=n;i++){const p=split(tot(MON+'-'+pad(i),'m'));D.push({...p,t:p.hq+p.agent+p.leader})}
- const tt=D.reduce((a,d)=>a+d.t,0);
- if(!tt)return `<div class="gch"><h3>Jualan harian</h3><div class="empty" style="padding:14px"><b>Belum ada jualan bulan ini</b>Graf akan muncul bila Aimy mula key in jualan.</div></div>`;
- const max=Math.max(...D.map(d=>d.t)),top=D.reduce((b,d,i)=>d.t>D[b].t?i:b,0),avg=Math.round(tt/upto);
- const sel=GDAY&&GDAY.slice(0,7)===MON?+GDAY.slice(8,10):null,sd=sel?D[sel-1]:null;
- return `<div class="gch"><div class="ch"><h3>Jualan harian</h3><div class="glg">${GC.map(([,l,c])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')}</div></div>
- <div class="g3 small"><div><span class="muted">Jumlah bulan ni</span><br><b class="mono">${tt}</b></div><div><span class="muted">Purata sehari</span><br><b class="mono">${avg}</b></div><div><span class="muted">Hari tertinggi</span><br><b class="mono">${D[top].t}</b> <span class="muted">(${top+1}/${m})</span></div></div>
- <div class="gbars" style="--n:${n}">${D.map((d,i)=>`<button class="gb${sel===i+1?' on':''}${i+1>upto?' fut':''}" data-act="gday" data-day="${MON}-${pad(i+1)}" aria-label="${i+1} ${BLF[m-1]}: ${d.t} botol"><span class="gs" style="height:${max?d.t/max*100:0}%">${GC.map(([k,,c])=>d[k]?`<i style="flex:${d[k]};background:${c}"></i>`:'').reverse().join('')}</span><em>${(i+1)%5===0||i===0?i+1:''}</em></button>`).join('')}</div>
- <p class="small muted" style="margin:0">${sd?`<b style="color:var(--fg)">${sel} ${BLF[m-1]}: ${sd.t} botol</b> · HQ ${sd.hq} · Agent ${sd.agent} · Leader ${sd.leader}`:'Tekan mana-mana bar untuk lihat jualan hari tu.'}</p></div>`}
+/* leader totals for the month (owner): every leader name, TikTok + Shopee + leader retail; the total matches split().leader */
+function leaderSales(){const T=tot(MON,'m'),m={};leaderNames().forEach(n=>{m[n]=0});let manual=0;
+ for(const [n,v] of Object.entries(T.people)){if(n==='HQ')continue;manual+=v.manual;m[n]=(m[n]||0)+v.tiktok+v.shopee+v.manual}
+ if(T.leader>manual)m['Tiada nama']=T.leader-manual;
+ const L=Object.entries(m).sort((a,b)=>b[1]-a[1]),tt=L.reduce((a,x)=>a+x[1],0);
+ return `<div class="gch"><h3>Jualan ikut leader</h3>
+ <ul class="lb">${L.map(([n,v])=>`<li><b>${esc(n)}</b><span class="lv">${v} botol</span></li>`).join('')}<li class="p1"><b>Total keseluruhan</b><span class="lv">${tt} botol</span></li></ul></div>`}
 function monthCard(owner){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pad(new Date(y,m,0).getDate()),cur=MON===today().slice(0,7);
  const T=tot(MON,'m'),B=bakiAt('m',last);
  const why=list=>list.filter(w=>T.why[w]).map(w=>`${esc(w)} ${T.why[w]}`).join(' · ');
  const row=(l,v,note)=>`<tr><td>${l}${note?`<br><span class="small muted">${note}</span>`:''}</td><td>${v}</td></tr>`;
  return `<section class="card band"><div class="ch"><h2>${BLF[m-1]} ${y}</h2><div class="row"><button class="btn sm" data-act="mprev" aria-label="Bulan sebelum">‹</button><button class="btn sm" data-act="mnext" aria-label="Bulan seterusnya" ${cur?'disabled':''}>›</button></div></div>
- ${owner?salesChart(y,m,cur):''}
+ ${owner?leaderSales():''}
  <div class="tw"><table class="days" style="min-width:0"><thead><tr><th>Minyak (botol)</th><th>Jumlah</th></tr></thead><tbody>
  ${row('Stok masuk',T.masuk)}
  ${row('HQ (RM30)',T.retail,`Postage ${T.retailPost} · pickup ${T.retail-T.retailPost}`)}
@@ -976,7 +964,7 @@ document.addEventListener('click',e=>{
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
   delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
   askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);for(const k of ['bo-'+M.id,'bo-'+M.id+'-h'])if(S.stok[k])await delDoc('stok',k);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
-  mprev:()=>{monShift(-1);paint()},gday:()=>{GDAY=GDAY===t.dataset.day?null:t.dataset.day;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
+  mprev:()=>{monShift(-1);paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
   pushon:pushOn,pushoff:pushOff,pushtest:pushTest,
   savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
   backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},
