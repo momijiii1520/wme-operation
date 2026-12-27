@@ -49,6 +49,13 @@ const DEF={bizName:'Warisan Maktok Empire',bizPhone:'',portalUrl:'',prefix:'WME'
 const DEF_LEADERS=['Wahidah','Nadiah','Ain','Qusairi','Aliya','Shauqi','Atiq'];
 const leaderNames=()=>{const d=S.stok['cfg-leaders'];return d&&Array.isArray(d.names)&&d.names.length?d.names:DEF_LEADERS};
 const tkNames=()=>['HQ',...leaderNames()];
+/* one person can arrive under a shorter or older name (borang link "Shauqi" = team "Shauqi & Isya"): count it under the name set in Tetapan.
+   Stored records are not rewritten. LALIAS covers names that are not simply one half of a team name. */
+const LALIAS={'hafiz':'Hafiz&Wahidah','nadiah':'Hafiz & Nadiah','hafiz samsudin':'Hafiz & Nadiah','qusairi':'Qusairy & Aimy'};
+const nkey=n=>String(n||'').toLowerCase().replace(/\s*&\s*/g,'&').replace(/\s+/g,' ').trim();
+function canon(n){const k=nkey(n),L=leaderNames();if(!k)return n;const same=L.find(x=>nkey(x)===k);if(same)return same;
+ const al=LALIAS[k]&&L.find(x=>nkey(x)===nkey(LALIAS[k]));if(al)return al;
+ const part=L.filter(x=>nkey(x).split('&').includes(k));return part.length===1?part[0]:n}
 /* total bottles typed by Aimy for one leader: whole number 0..9999, anything else counts as 0 */
 const botol=v=>{const n=parseInt(String(v??'').replace(/[^\d]/g,''),10);return Number.isFinite(n)&&n>0&&n<10000?n:0};
 /* reads what leaders write under the waybill PDF: "1" · "1,1" · "2,1,1,2,4" (bottles per waybill) · "1 x 22 2 x 1" (bottles x waybills) */
@@ -141,8 +148,8 @@ function tot(prefix,k){const o={masuk:0,retail:0,leader:0,agent:0,tiktok:0,shope
  const P=n=>o.people[n]=o.people[n]||{tiktok:0,shopee:0,manual:0};
  stokList().filter(e=>String(e.d||'').startsWith(prefix)&&(!k||e.item===k)).forEach(e=>{const c=cat(e),q=N(e.qty);if(!(c in o)||typeof o[c]!=='number')return;o[c]+=q;
   if(c==='retail'&&isPost(e))o.retailPost+=q;if(c==='leader'&&isPost(e))o.leaderPost+=q;if(c==='agent'&&isPost(e))o.agentPost+=q;
-  if(c==='tiktok'||c==='shopee'){P(e.leader||'Lain-lain')[c]+=q;o.wb+=N(e.wb)}
-  if(c==='leader'&&e.leader)P(e.leader).manual+=q;
+  if(c==='tiktok'||c==='shopee'){P(canon(e.leader)||'Lain-lain')[c]+=q;o.wb+=N(e.wb)}
+  if(c==='leader'&&e.leader)P(canon(e.leader)).manual+=q;
   if(c==='pulangan'||c==='keluar'){const w=e.sebab||(c==='pulangan'?'Return':'Lain-lain');o.why[w]=(o.why[w]||0)+q}});return o}
 const bakiAt=(k,lastDay)=>stokList().filter(e=>e.item===k&&String(e.d||'')<=lastDay).reduce((a,e)=>a+effOf(e),0);
 async function addStok(e){await setDoc(OWNER_T.includes(e.t)?'masuk':'stok',newId('s'),{...e,ts:Date.now(),d:e.d||today()})}
@@ -358,7 +365,7 @@ function sheetBody(){const s=SH,t=s.t;
   <label class="f">Minyak sebenar (sistem: ${b.m})<input class="i big" id="sh-m" inputmode="numeric" value="${esc(s.m??'')}"></label>
   <label class="f">Nota<input class="i" id="sh-note" placeholder="cth: kira stok hujung bulan" value="${esc(s.note||'')}"></label><button class="btn pri wide" data-act="save-laras">Simpan laras</button>`}
  if(t==='tiktok'){const L=tkNames(),d=s.d||today(),V=s.L||{};
-  const done={};stokList().filter(e=>e.t===s.plat&&e.d===d).forEach(e=>done[e.leader]=(done[e.leader]||0)+N(e.qty));
+  const done={};stokList().filter(e=>e.t===s.plat&&e.d===d).forEach(e=>{const n=canon(e.leader);done[n]=(done[n]||0)+N(e.qty)});
   const T=L.reduce((a,_,i)=>a+botol(V[i]),0);
   return `<h2>Jualan TikTok & Shopee</h2><p class="small muted" style="margin:0">Taip jumlah botol keluar untuk setiap leader. Biar kosong kalau tiada.</p>
   ${segX('plat',s.plat,[['tiktok','TikTok'],['shopee','Shopee']],'Platform')}
@@ -822,7 +829,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  /* personal links: each leader/agent shares their own link with their own customers; orders arrive tagged with that name */
  let PO=false,PN='',PV='leader',PDEL=null;const root2=()=>$('#bg-root')||document;
  const pList=B=>Object.entries(B.p&&typeof B.p==='object'?B.p:{}).map(([k,v])=>({k,...v})).sort((a,b)=>String(a.by).localeCompare(String(b.by)));
- function people(B){const L=pList(B),have=new Set(L.map(x=>x.by.toLowerCase())),miss=leaderNames().filter(n=>!have.has(n.toLowerCase()));
+ function people(B){const L=pList(B),have=new Set(L.map(x=>canon(x.by))),miss=leaderNames().filter(n=>!have.has(n));
   return `<div class="bxr bxp"><div><b>🤝 Link untuk customer leader & agent</b><span class="small muted">${L.length?L.length+' link · setiap order bertanda nama mereka':'Leader/agent paste link ni pada customer sendiri'}</span></div><div class="row"><button class="btn sm ${PO?'':'pri'}" type="button" data-eo="ptog">${PO?'Tutup senarai':L.length?'Urus link':'Buat link'}</button></div>
   ${PO?`<div class="bxpl">${L.map(x=>`<div class="bxpi"><div><b>${esc(x.by)}</b> <span class="chip">${x.via==='agent'?'Agent':'Leader'}</span></div><div class="bxwa"><input class="i" data-pwa="${esc(x.k)}" inputmode="tel" maxlength="20" placeholder="No WhatsApp ${esc(x.by)}" value="${esc(x.wa||'')}" aria-label="No WhatsApp ${esc(x.by)}"><button class="btn sm" type="button" data-eo="pwa" data-k="${esc(x.k)}">${x.wa?'Simpan':'Simpan no'}</button></div><div class="row">${PDEL===x.k?`<span class="small">Padam link ${esc(x.by)}?</span><button class="btn sm" type="button" data-eo="pno">Tak</button><button class="btn sm danger" type="button" data-eo="pdel" data-k="${esc(x.k)}">Ya, padam</button>`:`<button class="btn sm pri" type="button" data-eo="pcopy" data-k="${esc(x.k)}">${I.copy}Salin</button>${x.via==='agent'?'':`<button class="btn sm" type="button" data-eo="pringk" data-k="${esc(x.k)}">Link ringkasan</button>`}<button class="btn sm" type="button" data-eo="pnew" data-k="${esc(x.k)}">Tukar</button><button class="btn sm" type="button" data-eo="pask" data-k="${esc(x.k)}">Padam</button>`}</div></div>`).join('')||'<p class="small muted" style="margin:0">Belum ada link. Tambah di bawah.</p>'}
    ${miss.length?`<div class="small muted">Tekan nama leader untuk buat link:</div><div class="row">${miss.map(n=>`<button class="btn sm" type="button" data-eo="padd1" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:''}
@@ -841,7 +848,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  const orderRM=o=>{const q=N(o.qty);return q*LRM+postRM(q,eastPc(o.cust&&o.cust.pc))};
  let PAYO=new Set(),PAYC=null;
  const leaderOrders=()=>orders().filter(o=>o.borang&&o.via==='leader'&&o.by);
- function payHtml(){if(!isOwnerView())return'';const by={};leaderOrders().forEach(o=>{(by[o.by]=by[o.by]||[]).push(o)});
+ function payHtml(){if(!isOwnerView())return'';const by={};leaderOrders().forEach(o=>{const n=canon(o.by);(by[n]=by[n]||[]).push(o)});
   const un=n=>by[n].filter(o=>!o.paid).length,names=Object.keys(by).sort((a,b)=>un(b)-un(a)||a.localeCompare(b));if(!names.length)return'';
   return `<div class="ch"><h2>💰 Bayaran leader</h2></div><p class="small muted" style="margin:0">Order leader yang dah masuk jadual. Tanda <b>dah bayar</b> bila leader bayar HQ. Ini tak ubah stok.</p>
   <div class="bxl">${names.map(n=>{const L=by[n].slice().sort((a,b)=>(b.ts||0)-(a.ts||0)),U=L.filter(o=>!o.paid),bt=U.reduce((a,o)=>a+N(o.qty),0),rm=U.reduce((a,o)=>a+orderRM(o),0),open=PAYO.has(n);
@@ -895,7 +902,7 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
   if(a==='pdel'){const B=S.config.borang||{},P={...(B.p||{})},x=P[b.dataset.k];delete P[b.dataset.k];PDEL=null;saveLinks({p:P},x?`Link ${x.by} dipadam`:'');return}
   if(a==='payopen'){const n=b.dataset.by;if(PAYO.has(n))PAYO.delete(n);else PAYO.add(n);inbox();return}
   if(a==='payask'){PAYC=b.dataset.by;inbox();return}if(a==='payno'){PAYC=null;inbox();return}
-  if(a==='payyes'){const n=b.dataset.by;PAYC=null;setPaid(leaderOrders().filter(o=>o.by===n&&!o.paid),true);return}
+  if(a==='payyes'){const n=b.dataset.by;PAYC=null;setPaid(leaderOrders().filter(o=>canon(o.by)===n&&!o.paid),true);return}
   if(a==='payone'||a==='payun'){const o=S.orders[b.dataset.id];if(o)setPaid([{id:b.dataset.id,...o}],a==='payone');return}
   if(a==='bask'){BDEL=b.dataset.b;inbox();return}if(a==='bno'){BDEL=null;inbox();return}
   if(a==='bdel'){const id=b.dataset.b;BDEL=null;delDoc('borang',id).then(()=>{toast('Order borang dibuang');tally()}).catch(fail);return}
