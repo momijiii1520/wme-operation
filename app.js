@@ -304,13 +304,15 @@ const delBtn=e=>viaSpx(e)||(e.col==='masuk'&&staffView())?'':DEL===e.id?`<span><
 let MON=today().slice(0,7);
 const BLF=['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
 function monShift(n){const [y,m]=MON.split('-').map(Number);const d=new Date(y,m-1+n,1);MON=d.getFullYear()+'-'+pad(d.getMonth()+1)}
-/* leader totals for the month (owner): every leader name, TikTok + Shopee + leader retail; the total matches split().leader */
+/* monthly totals (owner), in a drawer: HQ plus every leader name, TikTok + Shopee + own retail; matches split().hq + split().leader */
+let LDO=false;
 function leaderSales(){const T=tot(MON,'m'),m={};leaderNames().forEach(n=>{m[n]=0});let manual=0;
  for(const [n,v] of Object.entries(T.people)){if(n==='HQ')continue;manual+=v.manual;m[n]=(m[n]||0)+v.tiktok+v.shopee+v.manual}
  if(T.leader>manual)m['Tiada nama']=T.leader-manual;
- const L=Object.entries(m).sort((a,b)=>b[1]-a[1]),tt=L.reduce((a,x)=>a+x[1],0);
- return `<div class="gch"><div class="ch"><h3>Jualan ikut leader</h3><span class="chip">Total ${tt} botol</span></div>
- <ul class="ldg">${L.map(([n,v])=>`<li${v?'':' class="z"'}><span>${esc(n)}</span><b>${v}</b></li>`).join('')}</ul></div>`}
+ const L=Object.entries(m).sort((a,b)=>b[1]-a[1]),hq=split(T).hq,tt=hq+L.reduce((a,x)=>a+x[1],0);
+ const li=(n,v,c)=>`<li class="${c||(v?'':'z')}"><span>${esc(n)}</span><b>${v}</b></li>`;
+ return `<div class="gch"><button type="button" class="ldh" data-act="ldg" aria-expanded="${LDO}"><span>Jualan HQ & leader</span><span class="chip">${tt} botol</span><i aria-hidden="true">${LDO?'▴':'▾'}</i></button>
+ ${LDO?`<ul class="ldg">${li('HQ',hq,'hq')}${L.map(([n,v])=>li(n,v)).join('')}</ul>`:''}</div>`}
 function monthCard(owner){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pad(new Date(y,m,0).getDate()),cur=MON===today().slice(0,7);
  const T=tot(MON,'m'),B=bakiAt('m',last);
  const why=list=>list.filter(w=>T.why[w]).map(w=>`${esc(w)} ${T.why[w]}`).join(' · ');
@@ -964,7 +966,7 @@ document.addEventListener('click',e=>{
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
   delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
   askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);for(const k of ['bo-'+M.id,'bo-'+M.id+'-h'])if(S.stok[k])await delDoc('stok',k);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
-  mprev:()=>{monShift(-1);paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
+  mprev:()=>{monShift(-1);paint()},ldg:()=>{LDO=!LDO;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
   pushon:pushOn,pushoff:pushOff,pushtest:pushTest,
   savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
   backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},

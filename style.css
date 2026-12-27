@@ -398,3 +398,7 @@ body{margin:0}
 .ldg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ldg b{font-variant-numeric:tabular-nums}
 .ldg li.z{opacity:.55}
+.ldg li.hq{grid-column:1/-1;background:var(--gold-soft)}
+.ldh{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;font-size:.95rem;text-align:left;cursor:pointer}
+.ldh span:first-child{flex:1;min-width:0}
+.ldh i{font-style:normal;color:var(--muted)}
