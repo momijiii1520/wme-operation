@@ -327,10 +327,11 @@ function vJualan(){const [y,mo]=MON.split('-').map(Number),cur=MON===today().sli
  /* same grouped card as the daily record list: coloured header with the total, one row per line */
  const row=(name,q,sub)=>`<div class="rr"><span class="rw"><b>${esc(name)}</b>${sub?`<small>${sub}</small>`:''}</span><span class="rq">${q}</span></div>`;
  const pp=(q,pos)=>q?`Postage ${pos} · pickup ${q-pos}`:'';
- /* leader tab shows one name at a time: pick from the list, then only that leader's card appears */
- const pick=L.find(x=>x[0]===LOPEN);
- const picker=`<label class="f">Leader<select class="i" id="ldPick"><option value="">Pilih leader…</option>${[...L].sort((a,b)=>a[0].localeCompare(b[0])).map(([name])=>`<option value="${esc(name)}" ${name===LOPEN?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
- const one=pick?`<div class="rg" style="--gc:var(--info)"><div class="rgh"><b>${esc(pick[0])}</b><span>${sum(pick[1])} botol</span></div>${row('Retail',pick[1].manual)+row('TikTok',pick[1].tiktok)+row('Shopee',pick[1].shopee)}</div>`:'';
+ /* leader tab shows one leader at a time, starting from the highest sales; step through with the two buttons or pick a name */
+ const at=Math.max(0,L.findIndex(x=>x[0]===LOPEN)),pick=L[at];
+ const picker=`<label class="f">Pilih leader (ikut jualan tertinggi)<select class="i" id="ldPick">${L.map(([name],i)=>`<option value="${esc(name)}" ${i===at?'selected':''}>${i+1}. ${esc(name)}</option>`).join('')}</select></label>`;
+ const step=(j,l)=>`<button type="button" class="btn" style="flex:1" ${L[j]?`data-act="ldn" data-v="${esc(L[j][0])}"`:'disabled'}>${l}</button>`;
+ const one=pick?`<div class="rg" style="--gc:var(--info)"><div class="rgh"><b>${esc(pick[0])}</b><span>${sum(pick[1])} botol</span></div>${row('Retail',pick[1].manual)+row('TikTok',pick[1].tiktok)+row('Shopee',pick[1].shopee)}</div><div class="row" style="flex-wrap:nowrap">${step(at-1,'‹ Sebelum')}${step(at+1,'Seterusnya ›')}</div>`:'';
  const rows=LTAB==='leader'?''
   :LTAB==='agent'?Object.entries(ag).sort((a,b)=>b[1]-a[1]).map(([name,v])=>row(name,v)).join('')
   :row('Retail',T.retail,pp(T.retail,T.retailPost))+row('TikTok',hq.tiktok)+row('Shopee',hq.shopee);
@@ -993,7 +994,7 @@ document.addEventListener('click',e=>{
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
   delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
   askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);for(const k of ['bo-'+M.id,'bo-'+M.id+'-h'])if(S.stok[k])await delDoc('stok',k);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
-  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},stj:()=>{STJ=!!t.dataset.v;paint()},rgo:()=>{const k=t.dataset.v;ROPEN.has(k)?ROPEN.delete(k):ROPEN.add(k);paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
+  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},stj:()=>{STJ=!!t.dataset.v;paint()},ldn:()=>{LOPEN=t.dataset.v;paint()},rgo:()=>{const k=t.dataset.v;ROPEN.has(k)?ROPEN.delete(k):ROPEN.add(k);paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
   pushon:pushOn,pushoff:pushOff,pushtest:pushTest,
   savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
   backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},
