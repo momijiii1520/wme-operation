@@ -337,7 +337,8 @@ function monthCard(owner){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pa
  const row=(l,v,note)=>`<tr><td>${l}${note?`<br><span class="small muted">${note}</span>`:''}</td><td>${v}</td></tr>`;
  return `<section class="card band"><div class="ch"><h2>${BLF[m-1]} ${y}</h2><div class="row"><button class="btn sm" data-act="mprev" aria-label="Bulan sebelum">‹</button><button class="btn sm" data-act="mnext" aria-label="Bulan seterusnya" ${cur?'disabled':''}>›</button></div></div>
  <div class="tw"><table class="days" style="min-width:0"><thead><tr><th>Minyak (botol)</th><th>Jumlah</th></tr></thead><tbody>
- ${row('Stok masuk',T.masuk)}
+${(()=>{const awal=bakiAt('m',MON+'-00'),L=stokList().filter(e=>e.t==='laras'&&e.item==='m'&&String(e.d||'').startsWith(MON)).reverse(),lq=L.reduce((a,e)=>a+N(e.qty),0),sg=q=>(q>0?'+':'')+q;
+  return (awal?row('Baki awal bulan',awal):'')+(L.length?row('Laras stok',sg(lq),L.map(e=>`${fDay(e.d)}: ${sg(N(e.qty))}`).join(' · ')):'')+row('Stok masuk',T.masuk)+row('<b>Jumlah stok</b>',`<b>${awal+lq+T.masuk}</b>`,'Baki awal + laras + stok masuk')})()}
  ${owner?'':[row('HQ (RM30)',T.retail,`Postage ${T.retailPost} · pickup ${T.retail-T.retailPost}`),row('Agent (RM23)',T.agent,`Postage ${T.agentPost} · pickup ${T.agent-T.agentPost}`),row('Leader (RM18)',T.leader,`Postage ${T.leaderPost} · pickup ${T.leader-T.leaderPost}`),row('TikTok',T.tiktok),row('Shopee',T.shopee)].join('')}
  ${row('Masuk balik',T.pulangan,why(SEBAB_IN))}
  ${row('Keluar stok',T.keluar,why([...SEBAB_OUT,'Lain-lain']))}
