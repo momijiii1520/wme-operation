@@ -326,13 +326,13 @@ function vJualan(){const [y,mo]=MON.split('-').map(Number),cur=MON===today().sli
  const row=(name,q,sub)=>`<div class="rr"><span class="rw"><b>${esc(name)}</b>${sub?`<small>${sub}</small>`:''}</span><span class="rq">${q}</span></div>`;
  const pp=(q,pos)=>q?`Postage ${pos} · pickup ${q-pos}`:'';
  const none=L.filter(x=>!sum(x[1])).map(x=>esc(x[0]));
- /* each leader is a drawer: tap the name for TikTok, Shopee and retail */
- const drawer=([name,v])=>{const o=LOPEN===name;return `<button type="button" class="rr ld" data-act="ldo" data-v="${esc(name)}" aria-expanded="${o}"><span class="rw"><b>${esc(name)}</b></span><span class="rq">${sum(v)}</span><i aria-hidden="true">${o?'▴':'▾'}</i></button>${o?`<div class="ldb">${[['TikTok',v.tiktok],['Shopee',v.shopee],['Retail',v.manual]].map(([l,q])=>`<div><span>${l}</span><b>${q}</b></div>`).join('')}</div>`:''}`};
+ /* each leader is a drawer that looks like the HQ card: tap the header for TikTok, Shopee and retail */
+ const drawer=([name,v])=>{const o=LOPEN===name;return `<div class="rg" style="--gc:var(--info)"><button type="button" class="rgh ld" data-act="ldo" data-v="${esc(name)}" aria-expanded="${o}"><b>${esc(name)}</b><span>${sum(v)} botol <i aria-hidden="true">${o?'▴':'▾'}</i></span></button>${o?row('TikTok',v.tiktok)+row('Shopee',v.shopee)+row('Retail',v.manual):''}</div>`};
  const rows=LTAB==='leader'?L.filter(x=>sum(x[1])).map(drawer).join('')
   :LTAB==='agent'?Object.entries(ag).sort((a,b)=>b[1]-a[1]).map(([name,v])=>row(name,v)).join('')
   :row('Retail',T.retail,pp(T.retail,T.retailPost))+row('TikTok',hq.tiktok)+row('Shopee',hq.shopee);
  const [lab,col]={hq:['HQ','var(--leaf)'],leader:['Leader','var(--info)'],agent:['Agent','var(--gold)']}[LTAB];
- const card=`<div class="rg" style="--gc:${col}"><div class="rgh"><b>${lab}</b><span>${n[LTAB]} botol</span></div>${rows||row('Belum ada jualan',0)}</div>`;
+ const card=LTAB==='leader'&&rows?`<div class="rgs">${rows}</div>`:`<div class="rg" style="--gc:${col}"><div class="rgh"><b>${lab}</b><span>${n[LTAB]} botol</span></div>${rows||row('Belum ada jualan',0)}</div>`;
  const note=LTAB==='leader'?[pp(T.leader,T.leaderPost),none.length?'Belum ada jualan: '+none.join(', '):'']:LTAB==='agent'?[pp(T.agent,T.agentPost)]:[];
  const tabs=[['hq','HQ'],['leader','Leader'],['agent','Agent']];
  return `<div class="stack"><div class="head"><div><h1>Jualan</h1><p>Jualan HQ, leader & agent (botol)</p></div></div>
