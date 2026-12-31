@@ -172,6 +172,7 @@ textarea.code{font-family:var(--f-m);font-size:.72rem;min-height:110px;word-brea
  .tabs .di-customer .dic{background:var(--bad-soft);color:var(--bad)}
  .tabs .di-stok .dic{background:var(--ok-soft);color:var(--ok)}
 .tabs .di-jualan .dic{background:var(--info-soft);color:var(--info)}
+.tabs .di-tour .dic{background:var(--gold-soft);color:var(--gold)}
  .tabs .dbody>button.on{background:var(--leaf);color:var(--on-leaf);font-weight:700;box-shadow:0 8px 18px color-mix(in srgb,var(--leaf) 35%,transparent)}
  .tabs .dbody>button.on .dic{background:var(--surface);color:var(--leaf)}
  .tabs .dsp{flex:1;min-height:12px}
