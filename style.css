@@ -171,6 +171,7 @@ textarea.code{font-family:var(--f-m);font-size:.72rem;min-height:110px;word-brea
  .tabs .di-tracking .dic{background:var(--info-soft);color:var(--info)}
  .tabs .di-customer .dic{background:var(--bad-soft);color:var(--bad)}
  .tabs .di-stok .dic{background:var(--ok-soft);color:var(--ok)}
+.tabs .di-jualan .dic{background:var(--info-soft);color:var(--info)}
  .tabs .dbody>button.on{background:var(--leaf);color:var(--on-leaf);font-weight:700;box-shadow:0 8px 18px color-mix(in srgb,var(--leaf) 35%,transparent)}
  .tabs .dbody>button.on .dic{background:var(--surface);color:var(--leaf)}
  .tabs .dsp{flex:1;min-height:12px}
@@ -399,6 +400,3 @@ body{margin:0}
 .ldg b{font-variant-numeric:tabular-nums}
 .ldg li.z{opacity:.55}
 .ldg small{display:block;font-size:.75rem;color:var(--muted)}
-.ldh{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;font-size:.95rem;text-align:left;cursor:pointer}
-.ldh span:first-child{flex:1;min-width:0}
-.ldh i{font-style:normal;color:var(--muted)}

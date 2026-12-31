@@ -28,6 +28,7 @@ const I={
  kerja:ic('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
  order:ic('<path d="M9 4h6v3H9z"/><path d="M15 5h3v16H6V5h3"/><path d="M9 12h6M9 16h4"/>'),
  tracking:ic('<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>'),
+ jualan:ic('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
  stok:ic('<path d="M12 3 3 7.5l9 4.5 9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5 12 21l9-4.5"/>'),
  tetapan:ic('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'),
  masuk:ic('<path d="M12 4v12M6 10l6 6 6-6"/><path d="M4 20h16"/>'),
@@ -160,14 +161,14 @@ let rq=false,later=false;
 const typing=()=>{const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='file'};
 function draw(){if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;if(typing()){later=true;return}paint()})}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(later&&!typing()){later=false;paint()}},150));
-const VIEWS=[['kerja','Hari Ni'],['order','Order'],['borang','Borang'],['tracking','Tracking'],['customer','Customer'],['stok','Stok'],['tetapan','Tetapan']];
+const VIEWS=[['kerja','Hari Ni'],['order','Order'],['borang','Borang'],['tracking','Tracking'],['customer','Customer'],['stok','Stok'],['jualan','Jualan'],['tetapan','Tetapan']];
 /* Admin Order (role 'order') sees only the Order and Tracking pages */
 const ORDER_VIEWS=['order','borang','tracking'];
 const myViews=()=>role==='order'?VIEWS.filter(v=>ORDER_VIEWS.includes(v[0])):VIEWS;
 function route(){const h=location.hash.slice(1);view=myViews().some(v=>v[0]===h)?h:(role==='order'?'order':'kerja');paint();scrollTo(0,0)}
 addEventListener('hashchange',route);
 /* ---------- drawer menu: logo header + grouped items with coloured icon tiles ---------- */
-const DGROUPS=[['Utama',['kerja','order','borang','tracking']],['Analisis',['customer']],['Stok',['stok']],['Tetapan',['tetapan']]];
+const DGROUPS=[['Utama',['kerja','order','borang','tracking']],['Analisis',['jualan','customer']],['Stok',['stok']],['Tetapan',['tetapan']]];
 function drawerHTML(){const mine=myViews().map(v=>v[0]),lab=Object.fromEntries(VIEWS);
  const d='M0 24V12C26 4 52 18 90 11C128 4 156 16 196 9C236 2 266 15 300 8V24Z';
  return `<div class="dh"><button class="dx" data-act="menuclose" aria-label="Tutup menu">${ic('<path d="M6 6l12 12M18 6 6 18"/>')}</button>
@@ -195,7 +196,7 @@ function paint(){chrome();const v=$('#view');
  v.classList.toggle('wide',cur==='order');
  if(cur==='order'){if(!$('#eo-root')){v.innerHTML=EO.view();EO.mount()}else EO.tally()}
  else if(cur==='borang'){v.innerHTML=EO.page();EO.inbox()}
- else v.innerHTML=({kerja:vKerja,tracking:vTracking,stok:()=>vStok(true),customer:vCustomer,tetapan:vTetapan,aimy:()=>vStok(false)}[cur]||vKerja)();
+ else v.innerHTML=({kerja:vKerja,tracking:vTracking,stok:()=>vStok(true),jualan:vJualan,customer:vCustomer,tetapan:vTetapan,aimy:()=>vStok(false)}[cur]||vKerja)();
  renderModal()}
 
 function vNone(){if(NOPROF)return `<section class="card band login"><h1>Belum ada akses</h1><p class="muted" style="margin:0">Akaun ${esc(user&&user.email||'')} belum diberi akses. Minta owner tambah akaun ini.</p><button class="btn" data-act="logout">Log keluar</button></section>`;
@@ -311,9 +312,9 @@ const delBtn=e=>viaSpx(e)||(e.col==='masuk'&&staffView())?'':DEL===e.id?`<span><
 let MON=today().slice(0,7);
 const BLF=['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
 function monShift(n){const [y,m]=MON.split('-').map(Number);const d=new Date(y,m-1+n,1);MON=d.getFullYear()+'-'+pad(d.getMonth()+1)}
-/* monthly totals (owner), in a drawer with HQ / Leader / Agent tabs, each split into retail, TikTok and Shopee; the three add up to the table's sales */
-let LDO=false,LTAB='hq';
-function leaderSales(){const T=tot(MON,'m'),Z=()=>({tiktok:0,shopee:0,manual:0}),hq=T.people.HQ||Z(),m={};leaderNames().forEach(n=>{m[n]=Z()});let manual=0;
+/* Jualan page (owner): monthly totals with HQ / Leader / Agent tabs, each split into retail, TikTok and Shopee; the three add up to the table's sales */
+let LTAB='hq';
+function vJualan(){const [y,m]=MON.split('-').map(Number),cur=MON===today().slice(0,7);const T=tot(MON,'m'),Z=()=>({tiktok:0,shopee:0,manual:0}),hq=T.people.HQ||Z(),m={};leaderNames().forEach(n=>{m[n]=Z()});let manual=0;
  for(const [n,v] of Object.entries(T.people)){if(n==='HQ')continue;manual+=v.manual;m[n]=v}
  if(T.leader>manual){const x=m['Tiada nama']=m['Tiada nama']||Z();x.manual+=T.leader-manual}
  const sum=v=>v.manual+v.tiktok+v.shopee,L=Object.entries(m).sort((a,b)=>sum(b[1])-sum(a[1]));
@@ -324,14 +325,16 @@ function leaderSales(){const T=tot(MON,'m'),Z=()=>({tiktok:0,shopee:0,manual:0})
   :LTAB==='agent'?Object.entries(ag).sort((a,b)=>b[1]-a[1]).map(([name,v])=>li(name,v)).join('')||'<li class="z"><span>Belum ada jualan agent</span><b>0</b></li>'
   :li('Retail HQ',T.retail)+li('TikTok HQ',hq.tiktok)+li('Shopee HQ',hq.shopee);
  const tabs=[['hq','HQ'],['leader','Leader'],['agent','Agent']];
- return `<div class="gch"><button type="button" class="ldh" data-act="ldg" aria-expanded="${LDO}"><span>Jualan HQ, leader & agent</span><span class="chip">${tt} botol</span><i aria-hidden="true">${LDO?'▴':'▾'}</i></button>
- ${LDO?`<div class="seg" role="group" aria-label="Pecahan jualan" style="grid-template-columns:repeat(3,minmax(0,1fr))">${tabs.map(([k,l])=>`<button type="button" class="${LTAB===k?'on':''}" aria-pressed="${LTAB===k}" data-act="ldt" data-v="${k}">${l} · ${n[k]}</button>`).join('')}</div><ul class="ldg">${body}</ul>`:''}</div>`}
+ return `<div class="stack"><div class="head"><div><h1>Jualan</h1><p>Jualan HQ, leader & agent (botol)</p></div></div>
+ <section class="card band"><div class="ch"><h2>${BLF[m-1]} ${y}</h2><div class="row"><button class="btn sm" data-act="mprev" aria-label="Bulan sebelum">‹</button><button class="btn sm" data-act="mnext" aria-label="Bulan seterusnya" ${cur?'disabled':''}>›</button></div></div>
+ <div class="tot1"><span>Jumlah jualan</span><b>${tt} botol</b></div>
+ <div class="seg" role="group" aria-label="Pecahan jualan" style="grid-template-columns:repeat(3,minmax(0,1fr))">${tabs.map(([k,l])=>`<button type="button" class="${LTAB===k?'on':''}" aria-pressed="${LTAB===k}" data-act="ldt" data-v="${k}">${l} · ${n[k]}</button>`).join('')}</div>
+ <ul class="ldg">${body}</ul></section></div>`}
 function monthCard(owner){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pad(new Date(y,m,0).getDate()),cur=MON===today().slice(0,7);
  const T=tot(MON,'m'),B=bakiAt('m',last);
  const why=list=>list.filter(w=>T.why[w]).map(w=>`${esc(w)} ${T.why[w]}`).join(' · ');
  const row=(l,v,note)=>`<tr><td>${l}${note?`<br><span class="small muted">${note}</span>`:''}</td><td>${v}</td></tr>`;
  return `<section class="card band"><div class="ch"><h2>${BLF[m-1]} ${y}</h2><div class="row"><button class="btn sm" data-act="mprev" aria-label="Bulan sebelum">‹</button><button class="btn sm" data-act="mnext" aria-label="Bulan seterusnya" ${cur?'disabled':''}>›</button></div></div>
- ${owner?leaderSales():''}
  <div class="tw"><table class="days" style="min-width:0"><thead><tr><th>Minyak (botol)</th><th>Jumlah</th></tr></thead><tbody>
  ${row('Stok masuk',T.masuk)}
  ${row('HQ (RM30)',T.retail,`Postage ${T.retailPost} · pickup ${T.retail-T.retailPost}`)}
@@ -979,7 +982,7 @@ document.addEventListener('click',e=>{
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
   delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
   askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);for(const k of ['bo-'+M.id,'bo-'+M.id+'-h'])if(S.stok[k])await delDoc('stok',k);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
-  mprev:()=>{monShift(-1);paint()},ldg:()=>{LDO=!LDO;paint()},ldt:()=>{LTAB=t.dataset.v;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
+  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
   pushon:pushOn,pushoff:pushOff,pushtest:pushTest,
   savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
   backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},
