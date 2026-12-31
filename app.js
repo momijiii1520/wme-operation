@@ -369,7 +369,7 @@ function vTour(){const L=tourList(),o=L.find(t=>!t.back),td=today();
    <div class="tot1"><span>Dibawa</span><b id="tr-tot">${tourQty()} botol</b></div>
    <p class="small muted" style="margin:0">Stok di rak sekarang: ${baki('m')} botol</p>
    <button class="btn pri wide" data-act="topen">Buka kuliah</button></section>`;
- const past=L.filter(t=>t.back).map(t=>{const s=TOPEN===t.id;return `<div class="rg" style="--gc:var(--line)"><button type="button" class="rgh ld" data-act="tpast" data-v="${esc(t.id)}" aria-expanded="${s}"><b>${esc(t.tempat||'Kuliah')} · ${fDay(t.d)}</b><span>${t.sold} habis${t.hutang?` · ${RM(t.hutang)} belum bayar`:''} <i aria-hidden="true">${s?'▴':'▾'}</i></span></button>${s?row('Dibawa',N(t.qty))+nights(t)+takes(t,false)+row('Jumlah duit',RM(t.rm))+row('Bawa balik',N(t.back.qty)):''}</div>`}).join('');
+ const past=L.filter(t=>t.back).map(t=>{const s=TOPEN===t.id;return `<div class="rg" style="--gc:var(--line)"><button type="button" class="rgh ld" data-act="tpast" data-v="${esc(t.id)}" aria-expanded="${s}"><b>${esc(t.tempat||'Kuliah')} · ${fDay(t.d)}</b><span>${t.sold} habis${t.hutang?` · ${RM(t.hutang)} belum bayar`:''} <i aria-hidden="true">${s?'▴':'▾'}</i></span></button>${s?row('Dibawa',N(t.qty))+row('Habis keseluruhan',t.sold,`Jualan meja ${t.meja} · diambil ${t.ambil}`)+row('Bawa balik ke rak',N(t.back.qty))+row('Jumlah duit',RM(t.rm),t.hutang?`Belum bayar ${RM(t.hutang)}`:'')+nights(t)+takes(t,false):''}</div>`}).join('');
  return `<div class="stack"><div class="head"><div><h1>Kuliah</h1><p>Bawa stok, kira setiap malam (botol)</p></div></div>${open}${past?`<section class="card"><h2>Kuliah lepas</h2><div class="rgs">${past}</div></section>`:''}</div>`}
 async function tourOpen(){const q=tourQty(),d=TR.d||today();if(!q)return toast('Isi bilangan botol.');if(tourList().some(t=>!t.back))return toast('Ada kuliah yang belum ditutup.');
  try{await setDoc('stok',newId('t'),{t:'tourout',item:'m',qty:q,d,tempat:(TR.tempat||'').trim(),ts:Date.now()});TR={};toast(`Kuliah dibuka · ${q} botol dibawa`);paint()}catch(e){fail(e)}}
@@ -386,7 +386,7 @@ async function tourNight(){const o=tourList().find(t=>!t.back);if(!o)return;cons
  const all=tourNights(N(o.qty),[...o.nights.filter(n=>n.d!==d),{d,baki:Number(raw),nama,ts:Date.now()}],o.takes);if(!all)return toast('Baki lebih banyak daripada yang sepatutnya. Semak semula.');
  try{await tourSave(o,all,d);TR={};toast(`Disimpan · ${all.find(n=>n.d===d).qty} botol jualan meja`);paint()}catch(e){fail(e)}}
 async function tourClose(){const o=tourList().find(t=>!t.back);TCONF=false;if(!o)return paint();
- try{if(!o.nights.length&&!o.takes.length){await delDoc('stok',o.id);toast('Kuliah dibatalkan')}else{await setDoc('stok',o.id+'-back',{t:'tourback',item:'m',qty:o.baki,d:today(),tid:o.id,ts:Date.now()});toast(`Kuliah ditutup · ${o.baki} botol masuk balik`)}TR={};paint()}catch(e){fail(e)}}
+ try{if(!o.nights.length&&!o.takes.length){await delDoc('stok',o.id);toast('Kuliah dibatalkan')}else{await setDoc('stok',o.id+'-back',{t:'tourback',item:'m',qty:o.baki,d:today(),tid:o.id,ts:Date.now()});TOPEN=o.id;toast(`Kuliah ditutup · ${o.baki} botol masuk balik`)}TR={};paint()}catch(e){fail(e)}}
 
 /* Jualan page (owner): monthly totals with HQ / Leader / Agent tabs, each split into retail, TikTok and Shopee; the three add up to the table's sales */
 let LTAB='hq',STJ='',LOPEN=null;
