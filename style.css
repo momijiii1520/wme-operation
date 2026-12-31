@@ -394,3 +394,9 @@ body{margin:0}
 /* dashboard: borang banner sits under the welcome box */
 .hero+.bxban{margin-bottom:14px}
 /* monthly leader totals: compact two columns */
+.rr.ld{width:100%;min-height:52px;border-width:1px 0 0;border-style:solid;border-color:var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rr.ld .rw{flex:1}
+.rr.ld i{font-style:normal;color:var(--muted);width:1em;flex:none}
+.ldb{padding:0 12px 8px;background:var(--surface-2)}
+.ldb div{display:flex;justify-content:space-between;padding:8px 0 0 12px;font-size:.9rem}
+.ldb b{font-variant-numeric:tabular-nums;margin-right:calc(1em + 10px)}

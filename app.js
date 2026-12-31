@@ -313,7 +313,7 @@ let MON=today().slice(0,7);
 const BLF=['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
 function monShift(n){const [y,m]=MON.split('-').map(Number);const d=new Date(y,m-1+n,1);MON=d.getFullYear()+'-'+pad(d.getMonth()+1)}
 /* Jualan page (owner): monthly totals with HQ / Leader / Agent tabs, each split into retail, TikTok and Shopee; the three add up to the table's sales */
-let LTAB='hq',STJ=false;
+let LTAB='hq',STJ=false,LOPEN=null;
 /* staff (Aimy) has no menu: two buttons switch between her stock screen and the same Jualan page */
 const vStaff=()=>`<div class="seg" role="group" aria-label="Skrin" style="background:var(--surface);margin-bottom:12px">${[['','Rekod stok'],['1','Jualan']].map(([v,l])=>`<button type="button" class="${STJ===!!v?'on':''}" aria-pressed="${STJ===!!v}" data-act="stj" data-v="${v}">${l}</button>`).join('')}</div>${STJ?vJualan():vStok(false)}`;
 function vJualan(){const [y,mo]=MON.split('-').map(Number),cur=MON===today().slice(0,7);const T=tot(MON,'m'),Z=()=>({tiktok:0,shopee:0,manual:0}),hq=T.people.HQ||Z(),m={};leaderNames().forEach(n=>{m[n]=Z()});let manual=0;
@@ -326,7 +326,9 @@ function vJualan(){const [y,mo]=MON.split('-').map(Number),cur=MON===today().sli
  const row=(name,q,sub)=>`<div class="rr"><span class="rw"><b>${esc(name)}</b>${sub?`<small>${sub}</small>`:''}</span><span class="rq">${q}</span></div>`;
  const pp=(q,pos)=>q?`Postage ${pos} · pickup ${q-pos}`:'';
  const none=L.filter(x=>!sum(x[1])).map(x=>esc(x[0]));
- const rows=LTAB==='leader'?L.filter(x=>sum(x[1])).map(([name,v])=>row(name,sum(v),[['Retail',v.manual],['TikTok',v.tiktok],['Shopee',v.shopee]].filter(x=>x[1]).map(x=>x.join(' ')).join(' · '))).join('')
+ /* each leader is a drawer: tap the name for TikTok, Shopee and retail */
+ const drawer=([name,v])=>{const o=LOPEN===name;return `<button type="button" class="rr ld" data-act="ldo" data-v="${esc(name)}" aria-expanded="${o}"><span class="rw"><b>${esc(name)}</b></span><span class="rq">${sum(v)}</span><i aria-hidden="true">${o?'▴':'▾'}</i></button>${o?`<div class="ldb">${[['TikTok',v.tiktok],['Shopee',v.shopee],['Retail',v.manual]].map(([l,q])=>`<div><span>${l}</span><b>${q}</b></div>`).join('')}</div>`:''}`};
+ const rows=LTAB==='leader'?L.filter(x=>sum(x[1])).map(drawer).join('')
   :LTAB==='agent'?Object.entries(ag).sort((a,b)=>b[1]-a[1]).map(([name,v])=>row(name,v)).join('')
   :row('Retail',T.retail,pp(T.retail,T.retailPost))+row('TikTok',hq.tiktok)+row('Shopee',hq.shopee);
  const [lab,col]={hq:['HQ','var(--leaf)'],leader:['Leader','var(--info)'],agent:['Agent','var(--gold)']}[LTAB];
@@ -987,7 +989,7 @@ document.addEventListener('click',e=>{
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
   delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
   askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);for(const k of ['bo-'+M.id,'bo-'+M.id+'-h'])if(S.stok[k])await delDoc('stok',k);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
-  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},stj:()=>{STJ=!!t.dataset.v;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
+  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},stj:()=>{STJ=!!t.dataset.v;paint()},ldo:()=>{LOPEN=LOPEN===t.dataset.v?null:t.dataset.v;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
   pushon:pushOn,pushoff:pushOff,pushtest:pushTest,
   savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
   backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},
