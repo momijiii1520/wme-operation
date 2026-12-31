@@ -327,15 +327,16 @@ function vJualan(){const [y,mo]=MON.split('-').map(Number),cur=MON===today().sli
  /* same grouped card as the daily record list: coloured header with the total, one row per line */
  const row=(name,q,sub)=>`<div class="rr"><span class="rw"><b>${esc(name)}</b>${sub?`<small>${sub}</small>`:''}</span><span class="rq">${q}</span></div>`;
  const pp=(q,pos)=>q?`Postage ${pos} · pickup ${q-pos}`:'';
- const none=L.filter(x=>!sum(x[1])).map(x=>esc(x[0]));
- /* each leader is a drawer that looks like the HQ card: tap the header for TikTok, Shopee and retail */
- const drawer=([name,v])=>{const o=LOPEN===name;return `<div class="rg" style="--gc:var(--info)"><button type="button" class="rgh ld" data-act="ldo" data-v="${esc(name)}" aria-expanded="${o}"><b>${esc(name)}</b><span>${sum(v)} botol <i aria-hidden="true">${o?'▴':'▾'}</i></span></button>${o?row('Retail',v.manual)+row('TikTok',v.tiktok)+row('Shopee',v.shopee):''}</div>`};
- const rows=LTAB==='leader'?L.filter(x=>sum(x[1])).map(drawer).join('')
+ /* leader tab shows one name at a time: pick from the list, then only that leader's card appears */
+ const pick=L.find(x=>x[0]===LOPEN);
+ const picker=`<label class="f">Leader<select class="i" id="ldPick"><option value="">Pilih leader…</option>${[...L].sort((a,b)=>a[0].localeCompare(b[0])).map(([name])=>`<option value="${esc(name)}" ${name===LOPEN?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
+ const one=pick?`<div class="rg" style="--gc:var(--info)"><div class="rgh"><b>${esc(pick[0])}</b><span>${sum(pick[1])} botol</span></div>${row('Retail',pick[1].manual)+row('TikTok',pick[1].tiktok)+row('Shopee',pick[1].shopee)}</div>`:'';
+ const rows=LTAB==='leader'?''
   :LTAB==='agent'?Object.entries(ag).sort((a,b)=>b[1]-a[1]).map(([name,v])=>row(name,v)).join('')
   :row('Retail',T.retail,pp(T.retail,T.retailPost))+row('TikTok',hq.tiktok)+row('Shopee',hq.shopee);
  const [lab,col]={hq:['HQ','var(--leaf)'],leader:['Leader','var(--info)'],agent:['Agent','var(--gold)']}[LTAB];
- const card=LTAB==='leader'&&rows?`<div class="rgs">${rows}</div>`:`<div class="rg" style="--gc:${col}"><div class="rgh"><b>${lab}</b><span>${n[LTAB]} botol</span></div>${rows||row('Belum ada jualan',0)}</div>`;
- const note=LTAB==='leader'?[pp(T.leader,T.leaderPost),none.length?'Belum ada jualan: '+none.join(', '):'']:LTAB==='agent'?[pp(T.agent,T.agentPost)]:[];
+ const card=LTAB==='leader'?picker+one:`<div class="rg" style="--gc:${col}"><div class="rgh"><b>${lab}</b><span>${n[LTAB]} botol</span></div>${rows||row('Belum ada jualan',0)}</div>`;
+ const note=LTAB==='leader'?[]:LTAB==='agent'?[pp(T.agent,T.agentPost)]:[];
  const tabs=[['hq','HQ'],['leader','Leader'],['agent','Agent']];
  return `<div class="stack"><div class="head"><div><h1>Jualan</h1><p>Jualan HQ, leader & agent (botol)</p></div></div>
  <section class="card band"><div class="ch"><h2>${BLF[mo-1]} ${y}</h2><div class="row"><button class="btn sm" data-act="mprev" aria-label="Bulan sebelum">‹</button><button class="btn sm" data-act="mnext" aria-label="Bulan seterusnya" ${cur?'disabled':''}>›</button></div></div>
@@ -992,7 +993,7 @@ document.addEventListener('click',e=>{
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
   delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
   askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);for(const k of ['bo-'+M.id,'bo-'+M.id+'-h'])if(S.stok[k])await delDoc('stok',k);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
-  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},stj:()=>{STJ=!!t.dataset.v;paint()},rgo:()=>{const k=t.dataset.v;ROPEN.has(k)?ROPEN.delete(k):ROPEN.add(k);paint()},ldo:()=>{LOPEN=LOPEN===t.dataset.v?null:t.dataset.v;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
+  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},stj:()=>{STJ=!!t.dataset.v;paint()},rgo:()=>{const k=t.dataset.v;ROPEN.has(k)?ROPEN.delete(k):ROPEN.add(k);paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
   pushon:pushOn,pushoff:pushOff,pushtest:pushTest,
   savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
   backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},
@@ -1009,6 +1010,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.e&&M&&M.e){M.e[t.dataset.e]=t.value;return}
  if(t.dataset.c&&CF){CF[t.dataset.c]=t.value}});
 document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='ldPick'){LOPEN=t.value;t.blur();paint();return}
  if(t.id==='rdayPick'){const v=t.value,td=today();RDAY=!v||v>=td?null:v;DEL=null;t.blur();paint();return}
  if(t.id==='f-cam'&&t.files&&t.files[0])scan(t.files[0]);
  if(t.id==='spxFile'&&t.files&&t.files[0])readSpx(t.files[0]);
