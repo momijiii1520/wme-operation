@@ -394,16 +394,3 @@ body{margin:0}
 /* dashboard: borang banner sits under the welcome box */
 .hero+.bxban{margin-bottom:14px}
 /* monthly leader totals: compact two columns */
-.ldg{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
-.ldg li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:10px;background:var(--surface-2);font-size:.85rem;min-width:0}
-.ldg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ldg b{font-variant-numeric:tabular-nums}
-.ldg li.z{opacity:.55}
-.ldg small{display:block;font-size:.75rem;color:var(--muted)}
-.ldr{list-style:none;margin:0;padding:0}
-.ldr li+li{border-top:1px solid var(--line)}
-.ldr button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:6px 4px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.ldr i{font-style:normal;font-size:.8rem;color:var(--muted);width:1.6em;flex:none}
-.ldr span{flex:1;min-width:0}
-.ldr b{font-variant-numeric:tabular-nums;font-size:1.05rem}
-.ldr small{display:block;padding:0 4px 10px calc(1.6em + 14px);color:var(--muted)}
