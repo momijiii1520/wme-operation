@@ -345,12 +345,14 @@ function vJualan(){const [y,mo]=MON.split('-').map(Number),cur=MON===today().sli
  <div class="seg" role="group" aria-label="Pecahan jualan" style="grid-template-columns:repeat(3,minmax(0,1fr))">${tabs.map(([k,l])=>`<button type="button" class="${LTAB===k?'on':''}" aria-pressed="${LTAB===k}" data-act="ldt" data-v="${k}">${l} · ${n[k]}</button>`).join('')}</div>
  ${card}${note.filter(Boolean).map(x=>`<p class="small muted" style="margin:0">${x}</p>`).join('')}</section>
  ${monthCard()}</div>`}
+/* monthly summary at the bottom of Jualan: closed until tapped */
+let MOPEN=false;
 function monthCard(){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pad(new Date(y,m,0).getDate()),cur=MON===today().slice(0,7);
  const T=tot(MON,'m'),B=bakiAt('m',last);
  const why=list=>list.filter(w=>T.why[w]).map(w=>`${esc(w)} ${T.why[w]}`).join(' · ');
  const row=(l,v,note)=>`<tr><td>${l}${note?`<br><span class="small muted">${note}</span>`:''}</td><td>${v}</td></tr>`;
- return `<section class="card band"><div class="ch"><h2>${BLF[m-1]} ${y}</h2><div class="row"><button class="btn sm" data-act="mprev" aria-label="Bulan sebelum">‹</button><button class="btn sm" data-act="mnext" aria-label="Bulan seterusnya" ${cur?'disabled':''}>›</button></div></div>
- <div class="tw"><table class="days" style="min-width:0"><thead><tr><th>Minyak (botol)</th><th>Jumlah</th></tr></thead><tbody>
+ return `<section class="card band"><button type="button" class="ldh" data-act="mgo" aria-expanded="${MOPEN}"><span>Ringkasan stok ${BLF[m-1]} ${y}</span><i aria-hidden="true">${MOPEN?'▴':'▾'}</i></button>
+ ${MOPEN?`<div class="tw"><table class="days" style="min-width:0"><thead><tr><th>Minyak (botol)</th><th>Jumlah</th></tr></thead><tbody>
 ${(()=>{const awal=bakiAt('m',MON+'-00'),L=stokList().filter(e=>e.t==='laras'&&e.item==='m'&&String(e.d||'').startsWith(MON)).reverse(),lq=L.reduce((a,e)=>a+N(e.qty),0),sg=q=>(q>0?'+':'')+q;
   return (awal?row('Baki awal bulan',awal):'')+(L.length?row('Laras stok',sg(lq),L.map(e=>`${fDay(e.d)}: ${sg(N(e.qty))}`).join(' · ')):'')+row('Stok masuk',T.masuk)+row('<b>Jumlah stok</b>',`<b>${awal+lq+T.masuk}</b>`,'Baki awal + laras + stok masuk')})()}
  ${[row('HQ (RM30)',T.retail,`Postage ${T.retailPost} · pickup ${T.retail-T.retailPost}`),row('Agent (RM23)',T.agent,`Postage ${T.agentPost} · pickup ${T.agent-T.agentPost}`),row('Leader (RM18)',T.leader,`Postage ${T.leaderPost} · pickup ${T.leader-T.leaderPost}`),row('TikTok',T.tiktok),row('Shopee',T.shopee)].join('')}
@@ -358,7 +360,7 @@ ${(()=>{const awal=bakiAt('m',MON+'-00'),L=stokList().filter(e=>e.t==='laras'&&e
  ${row('Keluar stok',T.keluar,why([...SEBAB_OUT,'Lain-lain']))}
  ${(()=>{const jl=T.retail+T.agent+T.leader+T.tiktok+T.shopee;return row(`<b>Total Keseluruhan ${cur?'Bulan Ini':BLF[m-1]}</b>`,`<b>${jl+T.keluar}</b>`,`Jualan ${jl} · keluar stok ${T.keluar}`)})()}
  ${row(`<b>Baki ${cur?'sekarang':'akhir bulan'}</b>`,`<b>${B}</b>`)}
- </tbody></table></div>
+ </tbody></table></div>`:''}
 </section>`}
 
 /* ---------- stock sheets ---------- */
@@ -994,7 +996,7 @@ document.addEventListener('click',e=>{
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
   delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
   askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);for(const k of ['bo-'+M.id,'bo-'+M.id+'-h'])if(S.stok[k])await delDoc('stok',k);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
-  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},stj:()=>{STJ=!!t.dataset.v;paint()},ldn:()=>{LOPEN=t.dataset.v;paint()},rgo:()=>{const k=t.dataset.v;ROPEN.has(k)?ROPEN.delete(k):ROPEN.add(k);paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
+  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},stj:()=>{STJ=!!t.dataset.v;paint()},ldn:()=>{LOPEN=t.dataset.v;paint()},mgo:()=>{MOPEN=!MOPEN;paint()},rgo:()=>{const k=t.dataset.v;ROPEN.has(k)?ROPEN.delete(k):ROPEN.add(k);paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
   pushon:pushOn,pushoff:pushOff,pushtest:pushTest,
   savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
   backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},

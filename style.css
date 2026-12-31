@@ -396,3 +396,5 @@ body{margin:0}
 /* monthly leader totals: compact two columns */
 .rgh.ld{width:100%;min-height:48px;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .rgh.ld i{font-style:normal;font-weight:400;color:var(--muted);margin-left:6px}
+.ldh{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.ldh i{font-style:normal;color:var(--muted)}
