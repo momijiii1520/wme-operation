@@ -300,10 +300,12 @@ function vStok(owner){
 let DEL=null,RDAY=null,REDIT=false;
 /* day records grouped by type: one header per group with its total, one short line per record; delete only in Betulkan mode */
 const RG=[['masuk','Stok masuk',''],['retail','HQ','var(--leaf)'],['agent','Agent','var(--gold)'],['leader','Leader','var(--info)'],['tiktok','TikTok',''],['shopee','Shopee',''],['pulangan','Masuk balik','var(--ok)'],['keluar','Keluar stok','var(--bad)'],['reject','Reject (pecah)','var(--bad)'],['batal','Order batal',''],['laras','Laras stok','']];
+/* each group of the daily record is a drawer: header with the total, tap to read the rows; all open while correcting */
+const ROPEN=new Set();
 function recGroups(L){const key=e=>e.col==='masuk'?'masuk':e.t,known=RG.map(g=>g[0]);
  const G=[...RG,...[...new Set(L.map(key))].filter(k=>!known.includes(k)).map(k=>[k,TL[k]||k,''])];
  return `<div class="rgs">${G.map(([k,lab,c])=>{const R=L.filter(e=>key(e)===k);if(!R.length)return'';const sum=R.reduce((s,e)=>s+N(e.qty),0);
-  return `<div class="rg" style="--gc:${c||'var(--line)'}"><div class="rgh"><b>${esc(lab)}</b><span>${k==='laras'&&sum>0?'+':''}${sum} botol</span></div>${R.map(e=>{
+  return `<div class="rg" style="--gc:${c||'var(--line)'}"><button type="button" class="rgh ld" data-act="rgo" data-v="${esc(k)}" aria-expanded="${REDIT||ROPEN.has(k)}"><b>${esc(lab)}</b><span>${k==='laras'&&sum>0?'+':''}${sum} botol <i aria-hidden="true">${REDIT||ROPEN.has(k)?'▴':'▾'}</i></span></button>${(REDIT||ROPEN.has(k)?R:[]).map(e=>{
    const who=e.leader||e.nama||'',bits=[e.cara?(e.cara==='pickup'?'Pickup':'Postage'):'',(k==='pulangan'||k==='keluar')&&e.sebab?e.sebab:'',e.note||'',fTime(e.ts)].filter(Boolean);
    return `<div class="rr"><span class="rw">${who?`<b>${esc(who)}</b>`:''}<small>${esc(bits.join(' · '))}</small></span><span class="rq">${k==='laras'&&N(e.qty)>0?'+':''}${N(e.qty)}</span>${REDIT?`<span class="rd">${delBtn(e)}</span>`:''}</div>`}).join('')}</div>`}).join('')}</div>`}
 const dayBack=n=>{const d=new Date();d.setDate(d.getDate()-n);return dayOf(d.getTime())};
@@ -990,7 +992,7 @@ document.addEventListener('click',e=>{
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
   delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
   askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);for(const k of ['bo-'+M.id,'bo-'+M.id+'-h'])if(S.stok[k])await delDoc('stok',k);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
-  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},stj:()=>{STJ=!!t.dataset.v;paint()},ldo:()=>{LOPEN=LOPEN===t.dataset.v?null:t.dataset.v;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
+  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},stj:()=>{STJ=!!t.dataset.v;paint()},rgo:()=>{const k=t.dataset.v;ROPEN.has(k)?ROPEN.delete(k):ROPEN.add(k);paint()},ldo:()=>{LOPEN=LOPEN===t.dataset.v?null:t.dataset.v;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
   pushon:pushOn,pushoff:pushOff,pushtest:pushTest,
   savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
   backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},
