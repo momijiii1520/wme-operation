@@ -132,12 +132,12 @@ addEventListener('online',()=>{if(db)db.reload()});
 
 /* ================= stock ledger =================
    t: masuk(+) spx(-) retail(-) tiktok(-) pulangan(+) reject(0, record only) batal(+) laras(signed qty) */
-const EFF={masuk:1,spx:-1,spxl:-1,retail:-1,leader:-1,agent:-1,tiktok:-1,shopee:-1,pulangan:1,keluar:-1,reject:0,batal:1,tourout:-1,tourjual:0,tourback:1};
-const TL={masuk:'Stok masuk',spx:'Retail WhatsApp HQ',spxl:'Leader SPX',retail:'HQ',leader:'Leader',agent:'Agent',tiktok:'TikTok',shopee:'Shopee',pulangan:'Masuk balik',keluar:'Keluar stok',reject:'Reject (pecah)',batal:'Order batal',tourout:'Kuliah: bawa keluar',tourjual:'Kuliah: habis',tourback:'Kuliah: bawa balik',laras:'Laras stok'};
+const EFF={masuk:1,spx:-1,spxl:-1,retail:-1,leader:-1,agent:-1,tiktok:-1,shopee:-1,pulangan:1,keluar:-1,reject:0,batal:1,tourout:-1,tourjual:0,tourambil:0,tourback:1};
+const TL={masuk:'Stok masuk',spx:'Retail WhatsApp HQ',spxl:'Leader SPX',retail:'HQ',leader:'Leader',agent:'Agent',tiktok:'TikTok',shopee:'Shopee',pulangan:'Masuk balik',keluar:'Keluar stok',reject:'Reject (pecah)',batal:'Order batal',tourout:'Kuliah: bawa keluar',tourjual:'Kuliah: habis',tourback:'Kuliah: bawa balik',tourambil:'Kuliah: diambil',laras:'Laras stok'};
 /* Pulangan Stok reasons: the first two put bottles back on the shelf, the rest take them out */
 const SEBAB_IN=['Return','Cancel yg dh pos keluar'],SEBAB_OUT=['Free','Pecah','Hilang','Ganti','Infaq'];
 /* report group of an entry: retail = WhatsApp HQ + pickup/depan; leader = leader SPX + leader ambil sendiri */
-const cat=e=>e.t==='spx'?'retail':e.t==='spxl'?'leader':e.t==='retail'&&/leader/i.test(e.jenis||'')?'leader':e.t;
+const cat=e=>e.t==='tourambil'?(e.jenis==='free'?'keluar':e.jenis):e.t==='spx'?'retail':e.t==='spxl'?'leader':e.t==='retail'&&/leader/i.test(e.jenis||'')?'leader':e.t;
 const viaSpx=e=>e.t==='spx'||e.t==='spxl';
 /* stock-in and count corrections live in "masuk" (only the owner can write it); everything Aimy records lives in "stok" */
 const OWNER_T=['masuk','laras'];
@@ -303,7 +303,7 @@ function vStok(owner){
  ${owner?`<div class="row"><button class="btn sm" data-sheet="laras">${I.laras}Laras baki stok</button><span class="small muted" style="flex:1 1 180px">Guna bila kira stok sebenar di rak.</span></div>`:''}`}
 let DEL=null,RDAY=null,REDIT=false;
 /* day records grouped by type: one header per group with its total, one short line per record; delete only in Betulkan mode */
-const RG=[['masuk','Stok masuk',''],['retail','HQ','var(--leaf)'],['agent','Agent','var(--gold)'],['leader','Leader','var(--info)'],['tiktok','TikTok',''],['shopee','Shopee',''],['pulangan','Masuk balik','var(--ok)'],['keluar','Keluar stok','var(--bad)'],['reject','Reject (pecah)','var(--bad)'],['batal','Order batal',''],['tourout','Kuliah: bawa keluar','var(--gold)'],['tourjual','Kuliah: habis','var(--leaf)'],['tourback','Kuliah: bawa balik','var(--ok)'],['laras','Laras stok','']];
+const RG=[['masuk','Stok masuk',''],['retail','HQ','var(--leaf)'],['agent','Agent','var(--gold)'],['leader','Leader','var(--info)'],['tiktok','TikTok',''],['shopee','Shopee',''],['pulangan','Masuk balik','var(--ok)'],['keluar','Keluar stok','var(--bad)'],['reject','Reject (pecah)','var(--bad)'],['batal','Order batal',''],['tourout','Kuliah: bawa keluar','var(--gold)'],['tourjual','Kuliah: habis','var(--leaf)'],['tourambil','Kuliah: diambil','var(--info)'],['tourback','Kuliah: bawa balik','var(--ok)'],['laras','Laras stok','']];
 /* each group of the daily record is a drawer: header with the total, tap to read the rows; all open while correcting */
 const ROPEN=new Set();
 function recGroups(L){const key=e=>e.col==='masuk'?'masuk':e.t,known=RG.map(g=>g[0]);
@@ -318,30 +318,50 @@ const delBtn=e=>String(e.t).startsWith('tour')||viaSpx(e)||(e.col==='masuk'&&sta
 let MON=today().slice(0,7);
 const BLF=['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
 function monShift(n){const [y,m]=MON.split('-').map(Number);const d=new Date(y,m-1+n,1);MON=d.getFullYear()+'-'+pad(d.getMonth()+1)}
-/* ---------- tour: bottles taken out of the rack, counted every night after closing, leftovers returned. Records live in "stok" so staff can write them ---------- */
-const BOX=345;
-let TR={},TCONF=false,TOPEN=null;
+/* ---------- kuliah: bottles taken out of the rack, counted every night after closing, leftovers returned. Records live in "stok" so staff can write them.
+   "tourambil" = bottles a leader/agent takes from the kuliah stock (or free/tester); "tourjual" = what was sold at the table that night. ---------- */
+const BOX=345,HARGA={meja:30,leader:18,agent:23,free:0},SIAPA={leader:'Leader',agent:'Ejen',free:'Free / tester'};
+let TR={},TCONF=false,TOPEN=null,TDEL=null;
 const tourList=()=>{const E=Object.entries(S.stok).map(([id,e])=>({id,...e}));return E.filter(e=>e.t==='tourout').sort((a,b)=>(b.ts||0)-(a.ts||0)).map(o=>{
- const nights=E.filter(e=>e.t==='tourjual'&&e.tid===o.id).sort((a,b)=>a.d<b.d?-1:1),back=E.find(e=>e.t==='tourback'&&e.tid===o.id),sold=nights.reduce((a,e)=>a+N(e.qty),0);
- return{...o,nights,back,sold,baki:N(o.qty)-sold}})};
+ const mine=t=>E.filter(e=>e.t===t&&e.tid===o.id).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.ts||0)-(b.ts||0)),nights=mine('tourjual'),takes=mine('tourambil'),back=E.find(e=>e.t==='tourback'&&e.tid===o.id);
+ const sum=L=>L.reduce((a,e)=>a+N(e.qty),0),meja=sum(nights),ambil=sum(takes),rm=meja*HARGA.meja+takes.reduce((a,e)=>a+N(e.qty)*HARGA[e.jenis],0),hutang=takes.reduce((a,e)=>a+(e.paid?0:N(e.qty)*HARGA[e.jenis]),0);
+ return{...o,nights,takes,back,meja,ambil,sold:meja+ambil,rm,hutang,baki:N(o.qty)-meja-ambil}})};
 const tourQty=()=>qn(TR.kotak)*BOX+qn(TR.lebih);
-/* nights in date order; each night's "habis" is the previous balance minus what was counted. null = a count is higher than the one before it */
-function tourNights(bawa,nights){let prev=bawa;const out=[];for(const x of [...nights].sort((a,b)=>a.d<b.d?-1:1)){if(x.baki>prev)return null;out.push({...x,qty:prev-x.baki});prev=x.baki}return out}
+const RM=v=>'RM'+Number(v).toLocaleString('en-MY');
+/* each night's table sales = previous count − what was taken since then − tonight's count; null when that goes below zero */
+function tourNights(bawa,nights,takes){let prev=bawa,last='';const out=[];for(const x of [...nights].sort((a,b)=>a.d<b.d?-1:1)){
+ const got=takes.filter(e=>e.d>last&&e.d<=x.d).reduce((a,e)=>a+N(e.qty),0),q=prev-got-x.baki;if(q<0)return null;out.push({...x,qty:q});prev=x.baki;last=x.d}return out}
+/* write back the nights whose table sales changed */
+async function tourSave(o,all,force){for(const n of all){const old=o.nights.find(x=>x.d===n.d);if(n.d!==force&&old&&N(old.qty)===n.qty)continue;const {id,...rec}=n;await setDoc('stok',o.id+'-'+n.d,{...rec,t:'tourjual',item:'m',tid:o.id})}}
 function vTour(){const L=tourList(),o=L.find(t=>!t.back),td=today();
  const inp=(k,lab,val,attr)=>`<label class="f">${lab}<input class="i" id="tr-${k}" value="${esc(val)}" ${attr||''}></label>`;
+ const sel=(k,lab,val,opts)=>`<label class="f">${lab}<select class="i" id="tr-${k}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${v===val?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
  const row=(name,q,sub)=>`<div class="rr"><span class="rw"><b>${esc(name)}</b>${sub?`<small>${esc(sub)}</small>`:''}</span><span class="rq">${q}</span></div>`;
- const nights=t=>t.nights.map(n=>row(fDay(n.d),`${N(n.qty)} habis`,`Baki ${N(n.baki)} · dikira ${n.nama||''}`)).join('');
+ const nights=t=>{let last='';return t.nights.map(n=>{const got=t.takes.filter(e=>e.d>last&&e.d<=n.d);last=n.d;const q=got.reduce((a,e)=>a+N(e.qty),0),rm=N(n.qty)*HARGA.meja+got.reduce((a,e)=>a+N(e.qty)*HARGA[e.jenis],0);
+  return row(fDay(n.d),`${N(n.qty)+q} habis`,`Meja ${N(n.qty)}${q?` · diambil ${q}`:''} · ${RM(rm)} · baki ${N(n.baki)} · dikira ${n.nama||''}`)}).join('')};
+ const takes=(t,canDel)=>t.takes.map(e=>`<div class="rr"><span class="rw"><b>${esc(e.leader||e.nama||SIAPA[e.jenis])}</b><small>${esc(`${SIAPA[e.jenis]} · ${fDay(e.d)} · ${N(e.qty)} botol · ${RM(N(e.qty)*HARGA[e.jenis])}`)}</small></span>${e.jenis==='free'?'':`<button type="button" class="chip ${e.paid?'':'warn'}" data-act="tpay" data-v="${esc(e.id)}" style="border:0;cursor:pointer;min-height:34px">${e.paid?'Dah bayar':'Belum bayar'}</button>`}${canDel?(TDEL===e.id?`<button class="btn sm danger" data-act="tdel" data-v="${esc(e.id)}">Ya, padam</button>`:`<button class="btn sm" data-act="task2" data-v="${esc(e.id)}">Padam</button>`):''}</div>`).join('');
+ const box=(title,body)=>body?`<section class="card"><h2>${title}</h2><div class="rg" style="--gc:var(--leaf)">${body}</div></section>`:'';
+ const jenis=TR.jenis||'leader';
  const open=o?`<section class="card band"><div class="ch"><div><h2>${esc(o.tempat||'Kuliah')}</h2><span class="muted small">Mula ${fDay(o.d)}</span></div></div>
    <div class="tot1"><span>Baki kuliah sekarang</span><b>${o.baki} botol</b></div>
-   <div class="g3 small"><div><span class="muted">Dibawa</span><br><b class="mono">${N(o.qty)}</b></div><div><span class="muted">Habis</span><br><b class="mono">${o.sold}</b></div><div><span class="muted">Malam dikira</span><br><b class="mono">${o.nights.length}</b></div></div></section>
+   <div class="g3 small"><div><span class="muted">Dibawa</span><br><b class="mono">${N(o.qty)}</b></div><div><span class="muted">Jualan meja</span><br><b class="mono">${o.meja}</b></div><div><span class="muted">Diambil</span><br><b class="mono">${o.ambil}</b></div></div>
+   <div class="g3 small"><div><span class="muted">Jumlah duit</span><br><b class="mono">${RM(o.rm)}</b></div><div><span class="muted">Belum bayar</span><br><b class="mono">${RM(o.hutang)}</b></div></div></section>
+  <section class="card"><h2>Leader / ejen ambil stok</h2>
+   ${sel('jenis','Siapa',jenis,[['leader','Leader (RM18)'],['agent','Ejen (RM23)'],['free','Free / tester (RM0)']])}
+   ${jenis==='leader'?sel('leader','Nama leader',TR.leader||'',[['','Pilih leader…'],...leaderNames().map(n=>[n,n])]):inp('anama',jenis==='agent'?'Nama ejen':'Nota (pilihan)',TR.anama||'','maxlength="40"')}
+   ${inp('ambil','Berapa botol',TR.ambil||'','inputmode="numeric" placeholder="cth: 30"')}
+   ${inp('ad','Tarikh ambil',TR.ad||td,`type="date" min="${o.d}" max="${td}"`)}
+   ${jenis==='free'?'':sel('paid','Bayaran',TR.paid||'0',[['0','Belum bayar'],['1','Dah bayar']])}
+   <button class="btn pri wide" data-act="ttake">Simpan</button></section>
+  ${box('Senarai ambil',takes(o,true))}
   <section class="card"><h2>Kira lepas tutup meja</h2>
    ${inp('d','Tarikh',TR.d||td,`type="date" min="${o.d}" max="${td}"`)}
-   ${inp('baki','Baki botol yang dikira',TR.baki||'','inputmode="numeric" placeholder="cth: 600"')}
+   ${inp('baki','Baki botol yang dikira',TR.baki||'','inputmode="numeric" placeholder="cth: 570"')}
    ${inp('nama','Nama yang kira',TR.nama||'','maxlength="40" placeholder="cth: Aimy"')}
    <button class="btn pri wide" data-act="tnight">Simpan kiraan malam</button></section>
-  ${o.nights.length?`<section class="card"><h2>Rekod setiap malam</h2><div class="rg" style="--gc:var(--leaf)">${nights(o)}</div></section>`:''}
-  <section class="card">${TCONF?`<p style="margin:0">${o.nights.length?`Tutup kuliah dan masukkan <b>${o.baki} botol</b> balik ke stok rak?`:'Batalkan kuliah ni? Stok yang dibawa masuk balik ke rak.'}</p><div class="row"><button class="btn pri" data-act="tclose">Ya</button><button class="btn" data-act="tno">Tidak</button></div>`
-   :`<button class="btn wide" data-act="task">${o.nights.length?'Tutup kuliah (bawa balik stok)':'Batal kuliah'}</button>`}</section>`
+  ${box('Rekod setiap malam',nights(o))}
+  <section class="card">${TCONF?`<p style="margin:0">${o.nights.length||o.takes.length?`Tutup kuliah dan masukkan <b>${o.baki} botol</b> balik ke stok rak?`:'Batalkan kuliah ni? Stok yang dibawa masuk balik ke rak.'}</p><div class="row"><button class="btn pri" data-act="tclose">Ya</button><button class="btn" data-act="tno">Tidak</button></div>`
+   :`<button class="btn wide" data-act="task">${o.nights.length||o.takes.length?'Tutup kuliah (bawa balik stok)':'Batal kuliah'}</button>`}</section>`
   :`<section class="card band"><h2>Buka kuliah baru</h2>
    ${inp('d','Tarikh pergi',TR.d||td,'type="date"')}
    ${inp('tempat','Tempat (pilihan)',TR.tempat||'','maxlength="60" placeholder="cth: Kuala Terengganu"')}
@@ -350,17 +370,24 @@ function vTour(){const L=tourList(),o=L.find(t=>!t.back),td=today();
    <div class="tot1"><span>Dibawa</span><b id="tr-tot">${tourQty()} botol</b></div>
    <p class="small muted" style="margin:0">Stok di rak sekarang: ${baki('m')} botol</p>
    <button class="btn pri wide" data-act="topen">Buka kuliah</button></section>`;
- const past=L.filter(t=>t.back).map(t=>{const s=TOPEN===t.id;return `<div class="rg" style="--gc:var(--line)"><button type="button" class="rgh ld" data-act="tpast" data-v="${esc(t.id)}" aria-expanded="${s}"><b>${esc(t.tempat||'Kuliah')} · ${fDay(t.d)}</b><span>${t.sold} habis <i aria-hidden="true">${s?'▴':'▾'}</i></span></button>${s?row('Dibawa',N(t.qty))+nights(t)+row('Bawa balik',N(t.back.qty)):''}</div>`}).join('');
+ const past=L.filter(t=>t.back).map(t=>{const s=TOPEN===t.id;return `<div class="rg" style="--gc:var(--line)"><button type="button" class="rgh ld" data-act="tpast" data-v="${esc(t.id)}" aria-expanded="${s}"><b>${esc(t.tempat||'Kuliah')} · ${fDay(t.d)}</b><span>${t.sold} habis${t.hutang?` · ${RM(t.hutang)} belum bayar`:''} <i aria-hidden="true">${s?'▴':'▾'}</i></span></button>${s?row('Dibawa',N(t.qty))+nights(t)+takes(t,false)+row('Jumlah duit',RM(t.rm))+row('Bawa balik',N(t.back.qty)):''}</div>`}).join('');
  return `<div class="stack"><div class="head"><div><h1>Kuliah</h1><p>Bawa stok, kira setiap malam (botol)</p></div></div>${open}${past?`<section class="card"><h2>Kuliah lepas</h2><div class="rgs">${past}</div></section>`:''}</div>`}
 async function tourOpen(){const q=tourQty(),d=TR.d||today();if(!q)return toast('Isi bilangan kotak atau botol.');if(tourList().some(t=>!t.back))return toast('Ada kuliah yang belum ditutup.');
  try{await setDoc('stok',newId('t'),{t:'tourout',item:'m',qty:q,d,tempat:(TR.tempat||'').trim(),ts:Date.now()});TR={};toast(`Kuliah dibuka · ${q} botol dibawa`);paint()}catch(e){fail(e)}}
+async function tourTake(){const o=tourList().find(t=>!t.back);if(!o)return;const jenis=TR.jenis||'leader',q=qn(TR.ambil),d=TR.ad||today(),nama=(TR.anama||'').trim();
+ if(jenis==='leader'&&!TR.leader)return toast('Pilih nama leader.');if(jenis==='agent'&&!nama)return toast('Isi nama ejen.');if(!q)return toast('Isi berapa botol.');if(d<o.d)return toast('Tarikh sebelum kuliah bermula.');if(q>o.baki)return toast(`Baki kuliah tinggal ${o.baki} botol.`);
+ const rec={t:'tourambil',item:'m',jenis,qty:q,d,tid:o.id,ts:Date.now(),paid:jenis==='free'||TR.paid==='1',...(jenis==='leader'?{leader:TR.leader}:jenis==='agent'?{nama}:{sebab:'Free',note:nama})};
+ const all=tourNights(N(o.qty),o.nights,[...o.takes,rec]);if(!all)return toast('Tak ngam dengan kiraan malam tarikh tu. Semak tarikh atau bilangan.');
+ try{await setDoc('stok',newId('a'),rec);await tourSave(o,all);TR={};toast(`Disimpan · ${q} botol diambil`);paint()}catch(e){fail(e)}}
+async function tourPay(id){const e=S.stok[id];if(!e)return;try{await setDoc('stok',id,{...e,paid:!e.paid});toast(e.paid?'Ditanda belum bayar':'Ditanda dah bayar');paint()}catch(x){fail(x)}}
+async function tourDel(id){TDEL=null;const o=tourList().find(t=>!t.back);if(!o||!o.takes.some(e=>e.id===id))return paint();
+ const all=tourNights(N(o.qty),o.nights,o.takes.filter(e=>e.id!==id));try{await delDoc('stok',id);if(all)await tourSave(o,all);toast('Dipadam');paint()}catch(e){fail(e)}}
 async function tourNight(){const o=tourList().find(t=>!t.back);if(!o)return;const d=TR.d||today(),raw=String(TR.baki||'').trim(),nama=(TR.nama||'').trim();
  if(!/^\d+$/.test(raw))return toast('Isi baki botol yang dikira (nombor).');if(!nama)return toast('Isi nama yang kira.');if(d<o.d)return toast('Tarikh sebelum kuliah bermula.');
- const all=tourNights(N(o.qty),[...o.nights.filter(n=>n.d!==d),{d,baki:Number(raw),nama,ts:Date.now()}]);if(!all)return toast('Baki lebih banyak daripada kiraan sebelumnya. Semak semula.');
- try{for(const n of all){const old=o.nights.find(x=>x.d===n.d);if(n.d!==d&&old&&N(old.qty)===n.qty)continue;const {id,...rec}=n;await setDoc('stok',o.id+'-'+n.d,{...rec,t:'tourjual',item:'m',tid:o.id})}
-  TR={};toast(`Disimpan · ${all.find(n=>n.d===d).qty} botol habis`);paint()}catch(e){fail(e)}}
+ const all=tourNights(N(o.qty),[...o.nights.filter(n=>n.d!==d),{d,baki:Number(raw),nama,ts:Date.now()}],o.takes);if(!all)return toast('Baki lebih banyak daripada yang sepatutnya. Semak semula.');
+ try{await tourSave(o,all,d);TR={};toast(`Disimpan · ${all.find(n=>n.d===d).qty} botol jualan meja`);paint()}catch(e){fail(e)}}
 async function tourClose(){const o=tourList().find(t=>!t.back);TCONF=false;if(!o)return paint();
- try{if(!o.nights.length){await delDoc('stok',o.id);toast('Kuliah dibatalkan')}else{await setDoc('stok',o.id+'-back',{t:'tourback',item:'m',qty:o.baki,d:today(),tid:o.id,ts:Date.now()});toast(`Kuliah ditutup · ${o.baki} botol masuk balik`)}TR={};paint()}catch(e){fail(e)}}
+ try{if(!o.nights.length&&!o.takes.length){await delDoc('stok',o.id);toast('Kuliah dibatalkan')}else{await setDoc('stok',o.id+'-back',{t:'tourback',item:'m',qty:o.baki,d:today(),tid:o.id,ts:Date.now()});toast(`Kuliah ditutup · ${o.baki} botol masuk balik`)}TR={};paint()}catch(e){fail(e)}}
 
 /* Jualan page (owner): monthly totals with HQ / Leader / Agent tabs, each split into retail, TikTok and Shopee; the three add up to the table's sales */
 let LTAB='hq',STJ='',LOPEN=null;
@@ -405,7 +432,7 @@ function monthCard(){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pad(new
 ${(()=>{const awal=bakiAt('m',MON+'-00'),L=stokList().filter(e=>e.t==='laras'&&e.item==='m'&&String(e.d||'').startsWith(MON)).reverse(),lq=L.reduce((a,e)=>a+N(e.qty),0),sg=q=>(q>0?'+':'')+q;
   return (awal?row('Baki awal bulan',awal):'')+(L.length?row('Laras stok',sg(lq),L.map(e=>`${fDay(e.d)}: ${sg(N(e.qty))}`).join(' · ')):'')+row('Stok masuk',T.masuk)+row('<b>Jumlah stok</b>',`<b>${awal+lq+T.masuk}</b>`,'Baki awal + laras + stok masuk')})()}
  ${[row('HQ (RM30)',T.retail,`Postage ${T.retailPost} · pickup ${T.retail-T.retailPost}`),row('Agent (RM23)',T.agent,`Postage ${T.agentPost} · pickup ${T.agent-T.agentPost}`),row('Leader (RM18)',T.leader,`Postage ${T.leaderPost} · pickup ${T.leader-T.leaderPost}`),row('TikTok',T.tiktok),row('Shopee',T.shopee)].join('')}
- ${T.tourout||T.tourback||T.tourjual?row('Kuliah: bawa keluar',T.tourout)+row('Kuliah: bawa balik',T.tourback)+row('Kuliah: habis dijual',T.tourjual):''}
+ ${T.tourout||T.tourback||T.tourjual?row('Kuliah: bawa keluar',T.tourout)+row('Kuliah: bawa balik',T.tourback)+row('Kuliah: jualan meja',T.tourjual):''}
  ${row('Masuk balik',T.pulangan,why(SEBAB_IN))}
  ${row('Keluar stok',T.keluar,why([...SEBAB_OUT,'Lain-lain']))}
  ${(()=>{const jl=T.retail+T.agent+T.leader+T.tiktok+T.shopee+T.tourjual;return row(`<b>Total Keseluruhan ${cur?'Bulan Ini':BLF[m-1]}</b>`,`<b>${jl+T.keluar}</b>`,`Jualan ${jl} · keluar stok ${T.keluar}`)})()}
@@ -1046,7 +1073,7 @@ document.addEventListener('click',e=>{
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
   delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
   askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);for(const k of ['bo-'+M.id,'bo-'+M.id+'-h'])if(S.stok[k])await delDoc('stok',k);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
-  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},stj:()=>{STJ=t.dataset.v;paint()},topen:tourOpen,tnight:tourNight,task:()=>{TCONF=true;paint()},tno:()=>{TCONF=false;paint()},tclose:tourClose,tpast:()=>{TOPEN=TOPEN===t.dataset.v?null:t.dataset.v;paint()},ldn:()=>{LOPEN=t.dataset.v;paint()},mgo:()=>{MOPEN=!MOPEN;paint()},rgo:()=>{const k=t.dataset.v;ROPEN.has(k)?ROPEN.delete(k):ROPEN.add(k);paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
+  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},stj:()=>{STJ=t.dataset.v;paint()},topen:tourOpen,tnight:tourNight,task:()=>{TCONF=true;paint()},tno:()=>{TCONF=false;paint()},tclose:tourClose,ttake:tourTake,tpay:()=>tourPay(t.dataset.v),task2:()=>{TDEL=t.dataset.v;paint()},tdel:()=>tourDel(t.dataset.v),tpast:()=>{TOPEN=TOPEN===t.dataset.v?null:t.dataset.v;paint()},ldn:()=>{LOPEN=t.dataset.v;paint()},mgo:()=>{MOPEN=!MOPEN;paint()},rgo:()=>{const k=t.dataset.v;ROPEN.has(k)?ROPEN.delete(k):ROPEN.add(k);paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
   pushon:pushOn,pushoff:pushOff,pushtest:pushTest,
   savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
   backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},
@@ -1064,6 +1091,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.e&&M&&M.e){M.e[t.dataset.e]=t.value;return}
  if(t.dataset.c&&CF){CF[t.dataset.c]=t.value}});
 document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='tr-jenis'){TR.jenis=t.value;t.blur();paint();return}
  if(t.id==='ldPick'){LOPEN=t.value;t.blur();paint();return}
  if(t.id==='rdayPick'){const v=t.value,td=today();RDAY=!v||v>=td?null:v;DEL=null;t.blur();paint();return}
  if(t.id==='f-cam'&&t.files&&t.files[0])scan(t.files[0]);
