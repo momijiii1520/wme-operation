@@ -314,7 +314,7 @@ const BLF=['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','Septem
 function monShift(n){const [y,m]=MON.split('-').map(Number);const d=new Date(y,m-1+n,1);MON=d.getFullYear()+'-'+pad(d.getMonth()+1)}
 /* Jualan page (owner): monthly totals with HQ / Leader / Agent tabs, each split into retail, TikTok and Shopee; the three add up to the table's sales */
 let LTAB='hq';
-function vJualan(){const [y,m]=MON.split('-').map(Number),cur=MON===today().slice(0,7);const T=tot(MON,'m'),Z=()=>({tiktok:0,shopee:0,manual:0}),hq=T.people.HQ||Z(),m={};leaderNames().forEach(n=>{m[n]=Z()});let manual=0;
+function vJualan(){const [y,mo]=MON.split('-').map(Number),cur=MON===today().slice(0,7);const T=tot(MON,'m'),Z=()=>({tiktok:0,shopee:0,manual:0}),hq=T.people.HQ||Z(),m={};leaderNames().forEach(n=>{m[n]=Z()});let manual=0;
  for(const [n,v] of Object.entries(T.people)){if(n==='HQ')continue;manual+=v.manual;m[n]=v}
  if(T.leader>manual){const x=m['Tiada nama']=m['Tiada nama']||Z();x.manual+=T.leader-manual}
  const sum=v=>v.manual+v.tiktok+v.shopee,L=Object.entries(m).sort((a,b)=>sum(b[1])-sum(a[1]));
@@ -326,10 +326,11 @@ function vJualan(){const [y,m]=MON.split('-').map(Number),cur=MON===today().slic
   :li('Retail HQ',T.retail)+li('TikTok HQ',hq.tiktok)+li('Shopee HQ',hq.shopee);
  const tabs=[['hq','HQ'],['leader','Leader'],['agent','Agent']];
  return `<div class="stack"><div class="head"><div><h1>Jualan</h1><p>Jualan HQ, leader & agent (botol)</p></div></div>
- <section class="card band"><div class="ch"><h2>${BLF[m-1]} ${y}</h2><div class="row"><button class="btn sm" data-act="mprev" aria-label="Bulan sebelum">‹</button><button class="btn sm" data-act="mnext" aria-label="Bulan seterusnya" ${cur?'disabled':''}>›</button></div></div>
+ <section class="card band"><div class="ch"><h2>${BLF[mo-1]} ${y}</h2><div class="row"><button class="btn sm" data-act="mprev" aria-label="Bulan sebelum">‹</button><button class="btn sm" data-act="mnext" aria-label="Bulan seterusnya" ${cur?'disabled':''}>›</button></div></div>
  <div class="tot1"><span>Jumlah jualan</span><b>${tt} botol</b></div>
  <div class="seg" role="group" aria-label="Pecahan jualan" style="grid-template-columns:repeat(3,minmax(0,1fr))">${tabs.map(([k,l])=>`<button type="button" class="${LTAB===k?'on':''}" aria-pressed="${LTAB===k}" data-act="ldt" data-v="${k}">${l} · ${n[k]}</button>`).join('')}</div>
- <ul class="ldg">${body}</ul></section></div>`}
+ <ul class="ldg">${body}</ul>
+ <p class="small muted" style="margin:0">${(([q,pos])=>`${LTAB==='agent'?'Postage':'Retail: postage'} ${pos} · pickup ${q-pos}`)({hq:[T.retail,T.retailPost],leader:[T.leader,T.leaderPost],agent:[T.agent,T.agentPost]}[LTAB])}</p></section></div>`}
 function monthCard(owner){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pad(new Date(y,m,0).getDate()),cur=MON===today().slice(0,7);
  const T=tot(MON,'m'),B=bakiAt('m',last);
  const why=list=>list.filter(w=>T.why[w]).map(w=>`${esc(w)} ${T.why[w]}`).join(' · ');
@@ -337,14 +338,10 @@ function monthCard(owner){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pa
  return `<section class="card band"><div class="ch"><h2>${BLF[m-1]} ${y}</h2><div class="row"><button class="btn sm" data-act="mprev" aria-label="Bulan sebelum">‹</button><button class="btn sm" data-act="mnext" aria-label="Bulan seterusnya" ${cur?'disabled':''}>›</button></div></div>
  <div class="tw"><table class="days" style="min-width:0"><thead><tr><th>Minyak (botol)</th><th>Jumlah</th></tr></thead><tbody>
  ${row('Stok masuk',T.masuk)}
- ${row('HQ (RM30)',T.retail,`Postage ${T.retailPost} · pickup ${T.retail-T.retailPost}`)}
- ${row('Agent (RM23)',T.agent,`Postage ${T.agentPost} · pickup ${T.agent-T.agentPost}`)}
- ${row('Leader (RM18)',T.leader,`Postage ${T.leaderPost} · pickup ${T.leader-T.leaderPost}`)}
- ${row('TikTok',T.tiktok)}
- ${row('Shopee',T.shopee)}
+ ${owner?'':[row('HQ (RM30)',T.retail,`Postage ${T.retailPost} · pickup ${T.retail-T.retailPost}`),row('Agent (RM23)',T.agent,`Postage ${T.agentPost} · pickup ${T.agent-T.agentPost}`),row('Leader (RM18)',T.leader,`Postage ${T.leaderPost} · pickup ${T.leader-T.leaderPost}`),row('TikTok',T.tiktok),row('Shopee',T.shopee)].join('')}
  ${row('Masuk balik',T.pulangan,why(SEBAB_IN))}
  ${row('Keluar stok',T.keluar,why([...SEBAB_OUT,'Lain-lain']))}
- ${(()=>{const jl=T.retail+T.agent+T.leader+T.tiktok+T.shopee;return row(`<b>Total Keseluruhan ${cur?'Bulan Ini':BLF[m-1]}</b>`,`<b>${jl+T.keluar}</b>`,`Jualan ${jl} · keluar stok ${T.keluar}`)})()}
+ ${(()=>{const jl=T.retail+T.agent+T.leader+T.tiktok+T.shopee;return row(`<b>Total Keseluruhan ${cur?'Bulan Ini':BLF[m-1]}</b>`,`<b>${jl+T.keluar}</b>`,`Jualan ${jl} · keluar stok ${T.keluar}${owner?' · pecahan di tab Jualan':''}`)})()}
  ${row(`<b>Baki ${cur?'sekarang':'akhir bulan'}</b>`,`<b>${B}</b>`)}
  </tbody></table></div>
  ${owner?`<div class="row"><button class="btn sm" data-sheet="laras">${I.laras}Laras baki stok</button><span class="small muted" style="flex:1 1 180px">Guna bila kira stok sebenar di rak.</span></div>`:''}</section>`}
