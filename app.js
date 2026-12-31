@@ -320,13 +320,13 @@ const BLF=['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','Septem
 function monShift(n){const [y,m]=MON.split('-').map(Number);const d=new Date(y,m-1+n,1);MON=d.getFullYear()+'-'+pad(d.getMonth()+1)}
 /* ---------- kuliah: bottles taken out of the rack, counted every night after closing, leftovers returned. Records live in "stok" so staff can write them.
    "tourambil" = bottles a leader/agent takes from the kuliah stock (or free/tester); "tourjual" = what was sold at the table that night. ---------- */
-const BOX=345,HARGA={meja:30,leader:18,agent:23,free:0},SIAPA={leader:'Leader',agent:'Ejen',free:'Free / tester'};
+const HARGA={meja:30,leader:18,agent:23,free:0},SIAPA={leader:'Leader',agent:'Ejen',free:'Free / tester'};
 let TR={},TCONF=false,TOPEN=null,TDEL=null;
 const tourList=()=>{const E=Object.entries(S.stok).map(([id,e])=>({id,...e}));return E.filter(e=>e.t==='tourout').sort((a,b)=>(b.ts||0)-(a.ts||0)).map(o=>{
  const mine=t=>E.filter(e=>e.t===t&&e.tid===o.id).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.ts||0)-(b.ts||0)),nights=mine('tourjual'),takes=mine('tourambil'),back=E.find(e=>e.t==='tourback'&&e.tid===o.id);
  const sum=L=>L.reduce((a,e)=>a+N(e.qty),0),meja=sum(nights),ambil=sum(takes),rm=meja*HARGA.meja+takes.reduce((a,e)=>a+N(e.qty)*HARGA[e.jenis],0),hutang=takes.reduce((a,e)=>a+(e.paid?0:N(e.qty)*HARGA[e.jenis]),0);
  return{...o,nights,takes,back,meja,ambil,sold:meja+ambil,rm,hutang,baki:N(o.qty)-meja-ambil}})};
-const tourQty=()=>qn(TR.kotak)*BOX+qn(TR.lebih);
+const tourQty=()=>qn(TR.botol);
 const RM=v=>'RM'+Number(v).toLocaleString('en-MY');
 /* each night's table sales = previous count − what was taken since then − tonight's count; null when that goes below zero */
 function tourNights(bawa,nights,takes){let prev=bawa,last='';const out=[];for(const x of [...nights].sort((a,b)=>a.d<b.d?-1:1)){
@@ -365,14 +365,13 @@ function vTour(){const L=tourList(),o=L.find(t=>!t.back),td=today();
   :`<section class="card band"><h2>Buka kuliah baru</h2>
    ${inp('d','Tarikh pergi',TR.d||td,'type="date"')}
    ${inp('tempat','Tempat (pilihan)',TR.tempat||'','maxlength="60" placeholder="cth: Kuala Terengganu"')}
-   ${inp('kotak',`Bilangan kotak (1 kotak = ${BOX} botol)`,TR.kotak||'','inputmode="numeric" placeholder="cth: 2"')}
-   ${inp('lebih','Botol lebih (pilihan)',TR.lebih||'','inputmode="numeric" placeholder="0"')}
+   ${inp('botol','Bilangan botol',TR.botol||'','inputmode="numeric" placeholder="cth: 690"')}
    <div class="tot1"><span>Dibawa</span><b id="tr-tot">${tourQty()} botol</b></div>
    <p class="small muted" style="margin:0">Stok di rak sekarang: ${baki('m')} botol</p>
    <button class="btn pri wide" data-act="topen">Buka kuliah</button></section>`;
  const past=L.filter(t=>t.back).map(t=>{const s=TOPEN===t.id;return `<div class="rg" style="--gc:var(--line)"><button type="button" class="rgh ld" data-act="tpast" data-v="${esc(t.id)}" aria-expanded="${s}"><b>${esc(t.tempat||'Kuliah')} · ${fDay(t.d)}</b><span>${t.sold} habis${t.hutang?` · ${RM(t.hutang)} belum bayar`:''} <i aria-hidden="true">${s?'▴':'▾'}</i></span></button>${s?row('Dibawa',N(t.qty))+nights(t)+takes(t,false)+row('Jumlah duit',RM(t.rm))+row('Bawa balik',N(t.back.qty)):''}</div>`}).join('');
  return `<div class="stack"><div class="head"><div><h1>Kuliah</h1><p>Bawa stok, kira setiap malam (botol)</p></div></div>${open}${past?`<section class="card"><h2>Kuliah lepas</h2><div class="rgs">${past}</div></section>`:''}</div>`}
-async function tourOpen(){const q=tourQty(),d=TR.d||today();if(!q)return toast('Isi bilangan kotak atau botol.');if(tourList().some(t=>!t.back))return toast('Ada kuliah yang belum ditutup.');
+async function tourOpen(){const q=tourQty(),d=TR.d||today();if(!q)return toast('Isi bilangan botol.');if(tourList().some(t=>!t.back))return toast('Ada kuliah yang belum ditutup.');
  try{await setDoc('stok',newId('t'),{t:'tourout',item:'m',qty:q,d,tempat:(TR.tempat||'').trim(),ts:Date.now()});TR={};toast(`Kuliah dibuka · ${q} botol dibawa`);paint()}catch(e){fail(e)}}
 async function tourTake(){const o=tourList().find(t=>!t.back);if(!o)return;const jenis=TR.jenis||'leader',q=qn(TR.ambil),d=TR.ad||today(),nama=(TR.anama||'').trim();
  if(jenis==='leader'&&!TR.leader)return toast('Pilih nama leader.');if(jenis==='agent'&&!nama)return toast('Isi nama ejen.');if(!q)return toast('Isi berapa botol.');if(d<o.d)return toast('Tarikh sebelum kuliah bermula.');if(q>o.baki)return toast(`Baki kuliah tinggal ${o.baki} botol.`);
