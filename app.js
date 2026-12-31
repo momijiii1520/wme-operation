@@ -296,7 +296,7 @@ function vStok(owner){
   ${spx.length?`<div class="hint">Auto dari order SPX ${rl}:${spx.map(e=>(e.t==='spxl'?'Leader ':'Retail ')+N(e.qty)+' '+ITEM[e.item].toLowerCase()).join(' · ')}</div>`:''}
   ${rest.length?recGroups(rest):`<div class="empty"><b>${rd===td?'Belum ada rekod hari ni':'Tiada rekod '+(rd===d1||rd===d2?rl:'pada tarikh ni')}</b>${rd===td?'Tekan salah satu butang di atas untuk mula.':'Tiada jualan atau stok dicatat pada '+fDay(rd)+'.'}</div>`}
  </section>
- ${monthCard(owner)}`}
+ ${owner?`<div class="row"><button class="btn sm" data-sheet="laras">${I.laras}Laras baki stok</button><span class="small muted" style="flex:1 1 180px">Guna bila kira stok sebenar di rak.</span></div>`:''}`}
 let DEL=null,RDAY=null,REDIT=false;
 /* day records grouped by type: one header per group with its total, one short line per record; delete only in Betulkan mode */
 const RG=[['masuk','Stok masuk',''],['retail','HQ','var(--leaf)'],['agent','Agent','var(--gold)'],['leader','Leader','var(--info)'],['tiktok','TikTok',''],['shopee','Shopee',''],['pulangan','Masuk balik','var(--ok)'],['keluar','Keluar stok','var(--bad)'],['reject','Reject (pecah)','var(--bad)'],['batal','Order batal',''],['laras','Laras stok','']];
@@ -339,8 +339,9 @@ function vJualan(){const [y,mo]=MON.split('-').map(Number),cur=MON===today().sli
  <section class="card band"><div class="ch"><h2>${BLF[mo-1]} ${y}</h2><div class="row"><button class="btn sm" data-act="mprev" aria-label="Bulan sebelum">‹</button><button class="btn sm" data-act="mnext" aria-label="Bulan seterusnya" ${cur?'disabled':''}>›</button></div></div>
  <div class="tot1"><span>Jumlah jualan</span><b>${tt} botol</b></div>
  <div class="seg" role="group" aria-label="Pecahan jualan" style="grid-template-columns:repeat(3,minmax(0,1fr))">${tabs.map(([k,l])=>`<button type="button" class="${LTAB===k?'on':''}" aria-pressed="${LTAB===k}" data-act="ldt" data-v="${k}">${l} · ${n[k]}</button>`).join('')}</div>
- ${card}${note.filter(Boolean).map(x=>`<p class="small muted" style="margin:0">${x}</p>`).join('')}</section></div>`}
-function monthCard(owner){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pad(new Date(y,m,0).getDate()),cur=MON===today().slice(0,7);
+ ${card}${note.filter(Boolean).map(x=>`<p class="small muted" style="margin:0">${x}</p>`).join('')}</section>
+ ${monthCard()}</div>`}
+function monthCard(){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pad(new Date(y,m,0).getDate()),cur=MON===today().slice(0,7);
  const T=tot(MON,'m'),B=bakiAt('m',last);
  const why=list=>list.filter(w=>T.why[w]).map(w=>`${esc(w)} ${T.why[w]}`).join(' · ');
  const row=(l,v,note)=>`<tr><td>${l}${note?`<br><span class="small muted">${note}</span>`:''}</td><td>${v}</td></tr>`;
@@ -348,13 +349,13 @@ function monthCard(owner){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pa
  <div class="tw"><table class="days" style="min-width:0"><thead><tr><th>Minyak (botol)</th><th>Jumlah</th></tr></thead><tbody>
 ${(()=>{const awal=bakiAt('m',MON+'-00'),L=stokList().filter(e=>e.t==='laras'&&e.item==='m'&&String(e.d||'').startsWith(MON)).reverse(),lq=L.reduce((a,e)=>a+N(e.qty),0),sg=q=>(q>0?'+':'')+q;
   return (awal?row('Baki awal bulan',awal):'')+(L.length?row('Laras stok',sg(lq),L.map(e=>`${fDay(e.d)}: ${sg(N(e.qty))}`).join(' · ')):'')+row('Stok masuk',T.masuk)+row('<b>Jumlah stok</b>',`<b>${awal+lq+T.masuk}</b>`,'Baki awal + laras + stok masuk')})()}
- ${owner?'':[row('HQ (RM30)',T.retail,`Postage ${T.retailPost} · pickup ${T.retail-T.retailPost}`),row('Agent (RM23)',T.agent,`Postage ${T.agentPost} · pickup ${T.agent-T.agentPost}`),row('Leader (RM18)',T.leader,`Postage ${T.leaderPost} · pickup ${T.leader-T.leaderPost}`),row('TikTok',T.tiktok),row('Shopee',T.shopee)].join('')}
+ ${[row('HQ (RM30)',T.retail,`Postage ${T.retailPost} · pickup ${T.retail-T.retailPost}`),row('Agent (RM23)',T.agent,`Postage ${T.agentPost} · pickup ${T.agent-T.agentPost}`),row('Leader (RM18)',T.leader,`Postage ${T.leaderPost} · pickup ${T.leader-T.leaderPost}`),row('TikTok',T.tiktok),row('Shopee',T.shopee)].join('')}
  ${row('Masuk balik',T.pulangan,why(SEBAB_IN))}
  ${row('Keluar stok',T.keluar,why([...SEBAB_OUT,'Lain-lain']))}
- ${(()=>{const jl=T.retail+T.agent+T.leader+T.tiktok+T.shopee;return row(`<b>Total Keseluruhan ${cur?'Bulan Ini':BLF[m-1]}</b>`,`<b>${jl+T.keluar}</b>`,`Jualan ${jl} · keluar stok ${T.keluar}${owner?' · pecahan di tab Jualan':''}`)})()}
+ ${(()=>{const jl=T.retail+T.agent+T.leader+T.tiktok+T.shopee;return row(`<b>Total Keseluruhan ${cur?'Bulan Ini':BLF[m-1]}</b>`,`<b>${jl+T.keluar}</b>`,`Jualan ${jl} · keluar stok ${T.keluar}`)})()}
  ${row(`<b>Baki ${cur?'sekarang':'akhir bulan'}</b>`,`<b>${B}</b>`)}
  </tbody></table></div>
- ${owner?`<div class="row"><button class="btn sm" data-sheet="laras">${I.laras}Laras baki stok</button><span class="small muted" style="flex:1 1 180px">Guna bila kira stok sebenar di rak.</span></div>`:''}</section>`}
+</section>`}
 
 /* ---------- stock sheets ---------- */
 let SH=null;
