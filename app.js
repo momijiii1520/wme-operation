@@ -327,7 +327,7 @@ function vJualan(){const [y,mo]=MON.split('-').map(Number),cur=MON===today().sli
  const pp=(q,pos)=>q?`Postage ${pos} · pickup ${q-pos}`:'';
  const none=L.filter(x=>!sum(x[1])).map(x=>esc(x[0]));
  /* each leader is a drawer that looks like the HQ card: tap the header for TikTok, Shopee and retail */
- const drawer=([name,v])=>{const o=LOPEN===name;return `<div class="rg" style="--gc:var(--info)"><button type="button" class="rgh ld" data-act="ldo" data-v="${esc(name)}" aria-expanded="${o}"><b>${esc(name)}</b><span>${sum(v)} botol <i aria-hidden="true">${o?'▴':'▾'}</i></span></button>${o?row('TikTok',v.tiktok)+row('Shopee',v.shopee)+row('Retail',v.manual):''}</div>`};
+ const drawer=([name,v])=>{const o=LOPEN===name;return `<div class="rg" style="--gc:var(--info)"><button type="button" class="rgh ld" data-act="ldo" data-v="${esc(name)}" aria-expanded="${o}"><b>${esc(name)}</b><span>${sum(v)} botol <i aria-hidden="true">${o?'▴':'▾'}</i></span></button>${o?row('Retail',v.manual)+row('TikTok',v.tiktok)+row('Shopee',v.shopee):''}</div>`};
  const rows=LTAB==='leader'?L.filter(x=>sum(x[1])).map(drawer).join('')
   :LTAB==='agent'?Object.entries(ag).sort((a,b)=>b[1]-a[1]).map(([name,v])=>row(name,v)).join('')
   :row('Retail',T.retail,pp(T.retail,T.retailPost))+row('TikTok',hq.tiktok)+row('Shopee',hq.shopee);
