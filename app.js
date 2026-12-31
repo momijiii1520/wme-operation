@@ -214,8 +214,8 @@ const outOf=T=>T.retail+T.agent+T.leader+T.tiktok+T.shopee+T.keluar;
 const dayBack2=n=>{const d=new Date();d.setDate(d.getDate()-n);return dayOf(d.getTime())};
 /* bottles out per day for the last n days, oldest first */
 const lastDays=n=>Array.from({length:n},(_,i)=>{const d=dayBack2(n-1-i);return{d,v:outOf(tot(d,'m'))}});
-/* bottles out per week (Monday to Sunday) for the last n weeks, oldest first; the last one is the current week so far */
-const lastWeeks=n=>{const dow=(new Date().getDay()+6)%7,L=lastDays(dow+1+7*(n-1));return Array.from({length:n},(_,i)=>{const w=L.slice(i*7,i*7+7);return{d:w[0].d,v:w.reduce((a,x)=>a+x.v,0)}})};
+/* bottles out per week of this month: Minggu 1 = 1-7, Minggu 2 = 8-14, and so on; weeks not reached yet have v = null */
+const monthWeeks=td=>{const [y,m,day]=td.split('-').map(Number),end=new Date(y,m,0).getDate();return Array.from({length:Math.ceil(end/7)},(_,i)=>{const a=i*7+1,b=Math.min(a+6,end);let v=null;if(a<=day){v=0;for(let d=a;d<=b;d++)v+=outOf(tot(td.slice(0,8)+pad(d),'m'))}return{a,b,v,now:day>=a&&day<=b}})};
 /* how long the stock lasts at the last 14 days' pace */
 function forecast(bk){const v=lastDays(14).reduce((a,x)=>a+x.v,0)/14;if(!(v>0)||bk<=0)return null;const days=Math.floor(bk/v),end=new Date();end.setDate(end.getDate()+days);return{days,avg:v,end:end.getTime()}}
 let CONF=false;
@@ -230,7 +230,7 @@ function vKerja(){
  const noTrk=os.filter(o=>!o.tracking&&o.status!=='cancelled'&&o.status!=='delivered');
  const late=noTrk.filter(o=>Date.now()-o.ts>3*864e5);
  const old=oldInfo(),bk=baki('m'),low=bk<=(c.low||0);
- const hTd=outOf(tot(td,'m')),hMon=outOf(tot(td.slice(0,7),'m')),fc=forecast(bk),W6=lastWeeks(6);
+ const hTd=outOf(tot(td,'m')),hMon=outOf(tot(td.slice(0,7),'m')),fc=forecast(bk),WK=monthWeeks(td);
  const tgt=N(c.target),pct=tgt?Math.min(100,Math.round(hMon/tgt*100)):0,dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),left=dim-now.getDate()+1;
  if(tgt&&hMon>=tgt){const k='wme-conf-'+td.slice(0,7);let seen=false;try{seen=localStorage.getItem(k)==='1';localStorage.setItem(k,'1')}catch(e){}if(!seen)setTimeout(confetti,400)}
  const hr=now.getHours(),salam=hr<12?'Selamat Pagi':hr<14?'Selamat Tengah Hari':hr<19?'Selamat Petang':'Selamat Malam';
@@ -256,9 +256,9 @@ function vKerja(){
   ${tile('t3',I.stok,'Baki stok',bk,low?'stok rendah!':fc?'cukup ±'+fc.days+' hari':'botol di tangan')}
   ${tile('t4',I.order,'Order hari ini',savedToday,'order WhatsApp')}
  </div>
- <section class="card dcard"><div class="ch"><h2 class="dh2">Jualan mingguan</h2><span class="chip">Minggu ni ${W6[5].v} botol</span></div>
-  ${(()=>{const mx=Math.max(1,...W6.map(x=>x.v));return `<div class="w7" style="grid-template-columns:repeat(6,minmax(0,1fr))">${W6.map((x,i)=>{const[,m,d]=x.d.split('-').map(Number),now=i===5;return `<div class="w7c ${now?'on':''}"><span class="w7v">${x.v}</span><span class="w7b" style="height:${Math.max(4,Math.round(x.v/mx*100))}%"></span><span class="w7d">${now?'Minggu ni':d+'/'+m}</span></div>`}).join('')}</div>`})()}
-  <p class="small muted" style="margin:0">Tarikh di bawah = hari Isnin minggu tu</p>
+ <section class="card dcard"><div class="ch"><h2 class="dh2">Jualan mingguan</h2><span class="chip">${BLF[now.getMonth()]}</span></div>
+  ${(()=>{const mx=Math.max(1,...WK.map(x=>x.v||0));return `<div class="w7" style="grid-template-columns:repeat(${WK.length},minmax(0,1fr))">${WK.map((x,i)=>`<div class="w7c ${x.now?'on':''}"><span class="w7v">${x.v===null?'–':x.v}</span><span class="w7b" style="height:${Math.max(4,Math.round((x.v||0)/mx*100))}%"></span><span class="w7d">Minggu ${i+1}</span></div>`).join('')}</div>
+  <p class="small muted" style="margin:0">${WK.map((x,i)=>`M${i+1}: ${x.a===x.b?x.a:x.a+'–'+x.b} hb`).join(' · ')}</p>`})()}
  </section>
  <section class="card dcard"><h2 class="dh2">Nak buat apa hari ni?</h2><div class="dacts">
   ${act('data-go="order"',I.order,'Order WhatsApp → SPX','Key in order, jana fail SPX','')}
