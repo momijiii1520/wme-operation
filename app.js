@@ -313,7 +313,7 @@ let MON=today().slice(0,7);
 const BLF=['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
 function monShift(n){const [y,m]=MON.split('-').map(Number);const d=new Date(y,m-1+n,1);MON=d.getFullYear()+'-'+pad(d.getMonth()+1)}
 /* Jualan page (owner): monthly totals with HQ / Leader / Agent tabs, each split into retail, TikTok and Shopee; the three add up to the table's sales */
-let LTAB='hq';
+let LTAB='hq',LOPEN=null;
 function vJualan(){const [y,mo]=MON.split('-').map(Number),cur=MON===today().slice(0,7);const T=tot(MON,'m'),Z=()=>({tiktok:0,shopee:0,manual:0}),hq=T.people.HQ||Z(),m={};leaderNames().forEach(n=>{m[n]=Z()});let manual=0;
  for(const [n,v] of Object.entries(T.people)){if(n==='HQ')continue;manual+=v.manual;m[n]=v}
  if(T.leader>manual){const x=m['Tiada nama']=m['Tiada nama']||Z();x.manual+=T.leader-manual}
@@ -321,7 +321,10 @@ function vJualan(){const [y,mo]=MON.split('-').map(Number),cur=MON===today().sli
  const ag={};stokList().filter(e=>e.item==='m'&&cat(e)==='agent'&&String(e.d||'').startsWith(MON)).forEach(e=>{const n=String(e.nama||'').trim()||'Tiada nama';ag[n]=(ag[n]||0)+N(e.qty)});
  const n={hq:T.retail+hq.tiktok+hq.shopee,leader:L.reduce((a,x)=>a+sum(x[1]),0),agent:T.agent},tt=n.hq+n.leader+n.agent;
  const li=(name,v,sub,c)=>`<li class="${c||(v?'':'z')}"><span>${esc(name)}${sub?`<small>${sub}</small>`:''}</span><b>${v}</b></li>`;
- const body=LTAB==='leader'?L.map(([name,v])=>li(name,sum(v),sum(v)?`Retail ${v.manual} · TikTok ${v.tiktok} · Shopee ${v.shopee}`:'')).join('')
+ /* leader tab: one plain ranked list, tap a name for its retail / TikTok / Shopee; leaders with no sales go in one line */
+ const none=L.filter(x=>!sum(x[1])).map(x=>esc(x[0]));
+ const lead=L.filter(x=>sum(x[1])).map(([name,v],i)=>{const o=LOPEN===name;return `<li><button type="button" data-act="ldo" data-v="${esc(name)}" aria-expanded="${o}"><i>${i+1}</i><span>${esc(name)}</span><b>${sum(v)}</b></button>${o?`<small>Retail ${v.manual} · TikTok ${v.tiktok} · Shopee ${v.shopee}</small>`:''}</li>`}).join('');
+ const body=LTAB==='leader'?''
   :LTAB==='agent'?Object.entries(ag).sort((a,b)=>b[1]-a[1]).map(([name,v])=>li(name,v)).join('')||'<li class="z"><span>Belum ada jualan agent</span><b>0</b></li>'
   :li('Retail HQ',T.retail)+li('TikTok HQ',hq.tiktok)+li('Shopee HQ',hq.shopee);
  const tabs=[['hq','HQ'],['leader','Leader'],['agent','Agent']];
@@ -329,7 +332,7 @@ function vJualan(){const [y,mo]=MON.split('-').map(Number),cur=MON===today().sli
  <section class="card band"><div class="ch"><h2>${BLF[mo-1]} ${y}</h2><div class="row"><button class="btn sm" data-act="mprev" aria-label="Bulan sebelum">‹</button><button class="btn sm" data-act="mnext" aria-label="Bulan seterusnya" ${cur?'disabled':''}>›</button></div></div>
  <div class="tot1"><span>Jumlah jualan</span><b>${tt} botol</b></div>
  <div class="seg" role="group" aria-label="Pecahan jualan" style="grid-template-columns:repeat(3,minmax(0,1fr))">${tabs.map(([k,l])=>`<button type="button" class="${LTAB===k?'on':''}" aria-pressed="${LTAB===k}" data-act="ldt" data-v="${k}">${l} · ${n[k]}</button>`).join('')}</div>
- <ul class="ldg">${body}</ul>
+ ${LTAB==='leader'?`<p class="small muted" style="margin:0">Tekan nama untuk tengok Retail, TikTok, Shopee</p><ol class="ldr">${lead}</ol>${none.length?`<p class="small muted" style="margin:0">Belum ada jualan: ${none.join(', ')}</p>`:''}`:`<ul class="ldg">${body}</ul>`}
  <p class="small muted" style="margin:0">${(([q,pos])=>`${LTAB==='agent'?'Postage':'Retail: postage'} ${pos} · pickup ${q-pos}`)({hq:[T.retail,T.retailPost],leader:[T.leader,T.leaderPost],agent:[T.agent,T.agentPost]}[LTAB])}</p></section></div>`}
 function monthCard(owner){const [y,m]=MON.split('-').map(Number),last=MON+'-'+pad(new Date(y,m,0).getDate()),cur=MON===today().slice(0,7);
  const T=tot(MON,'m'),B=bakiAt('m',last);
@@ -980,7 +983,7 @@ document.addEventListener('click',e=>{
   copycode:copyCode,impsave:impSave,impcancel:()=>{IMP=null;paint()},saveedit:saveEdit,
   delivered:()=>setStatus('delivered'),askcx:()=>{M.cx=true;renderModal()},nocx:()=>{M.cx=false;renderModal()},cancel:()=>setStatus('cancelled'),
   askdelo:()=>{M.del=true;renderModal()},nodelo:()=>{M.del=false;renderModal()},delorder:async()=>{try{await delDoc('orders',M.id);for(const k of ['bo-'+M.id,'bo-'+M.id+'-h'])if(S.stok[k])await delDoc('stok',k);M=null;toast('Rekod dipadam');paint()}catch(e){fail(e)}},
-  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
+  mprev:()=>{monShift(-1);paint()},ldt:()=>{LTAB=t.dataset.v;paint()},ldo:()=>{LOPEN=LOPEN===t.dataset.v?null:t.dataset.v;paint()},rday:()=>{RDAY=t.dataset.v===today()?null:t.dataset.v;DEL=null;REDIT=false;paint()},redit:()=>{REDIT=!REDIT;DEL=null;paint()},mnext:()=>{monShift(1);paint()},
   pushon:pushOn,pushoff:pushOff,pushtest:pushTest,
   savecfg:saveCfg,staff:()=>{asStaff=true;paint();scrollTo(0,0)},unstaff:()=>{asStaff=false;paint()},
   backup,rstgo:doRestore,rstcancel:()=>{RST=null;paint()},
