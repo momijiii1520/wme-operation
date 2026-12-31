@@ -68,6 +68,9 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:.8rem;font-weight:6
 .i{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:11px 12px;font-size:16px;color:var(--fg);min-height:46px;font-weight:400}
 .i:focus{outline:none;border-color:var(--leaf);box-shadow:0 0 0 3px var(--gold-soft)}
 .i.big{font-family:var(--f-m);font-size:1.1rem}
+/* iPhone gives date fields their own width and they spill out of the card */
+input[type=date].i{display:block;width:100%;max-width:100%;min-width:0;-webkit-appearance:none;appearance:none;text-align:left}
+input[type=date].i::-webkit-date-and-time-value{text-align:left}
 textarea.i{min-height:120px;resize:vertical;line-height:1.5}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
