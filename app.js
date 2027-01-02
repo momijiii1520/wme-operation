@@ -944,9 +944,9 @@ botol 3Selepas buat pembayaran, isi detail dibawah ya`;
  /* postage per order (one parcel per customer) by bottles in that order; East Malaysia = Labuan 87xxx, Sabah 88-91xxx, Sarawak 93-98xxx. Same table as the leader summary page */
  const POST={w:[[10,8],[30,12],[50,16],[100,20]],e:[[10,15],[30,19],[50,23],[100,27]]};
  const eastPc=pc=>{const n=parseInt(String(pc||'').slice(0,5),10);return(n>=87000&&n<=91999)||(n>=93000&&n<=98999)};
- const FREEQ=3; /* promo: free postage from 3 bottles in one order */
- const postRM=(q,e)=>{if(q>=FREEQ)return 0;const t=e?POST.e:POST.w;for(const [m,p] of t)if(q<=m)return p;return t[t.length-1][1]};
- const orderRM=o=>{const q=N(o.qty);return q*LRM+postRM(q,eastPc(o.cust&&o.cust.pc))};
+ const FREEQ=3,PROMO_END=Date.parse('2027-01-01T00:00:00+08:00'); /* promo (free postage from 3 bottles) ended: only older orders keep it */
+ const postRM=(q,e,ts)=>{if(q>=FREEQ&&ts<PROMO_END)return 0;const t=e?POST.e:POST.w;for(const [m,p] of t)if(q<=m)return p;return t[t.length-1][1]};
+ const orderRM=o=>{const q=N(o.qty);return q*LRM+postRM(q,eastPc(o.cust&&o.cust.pc),o.ts)};
  let PAYO=new Set(),PAYC=null;
  const leaderOrders=()=>orders().filter(o=>o.borang&&o.via==='leader'&&o.by);
  function payHtml(){if(!isOwnerView())return'';const by={};leaderOrders().forEach(o=>{const n=canon(o.by);(by[n]=by[n]||[]).push(o)});

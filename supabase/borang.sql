@@ -91,7 +91,7 @@ revoke all on function public.borang_hantar(text, text, text, text, integer, tex
 grant execute on function public.borang_hantar(text, text, text, text, integer, text, text), public.borang_info(text) to anon, authenticated;
 
 -- 4. Leader summary page: a private key per leader (p[link].sk, separate from the order link, so customers never see it).
---    Returns only that leader's orders: customer name, phone and bottles, date, status, whether the leader has paid HQ, and east/west (for postage). No address (leaders know their customers by phone number).
+--    Returns only that leader's orders: customer name, phone, address and bottles, date, status, whether the leader has paid HQ, and east/west (for postage). The link is private: anyone holding it sees these customers' addresses.
 -- East Malaysia (Labuan 87xxx, Sabah 88-91xxx, Sarawak 93-98xxx) pays the higher postage. Only this yes/no goes to the leader, never the postcode.
 create or replace function public.pc_timur(p text) returns boolean
 language sql immutable set search_path = public as $$
@@ -109,10 +109,12 @@ begin
     limit 1;
   if who is null then return '{"ok":false}'::jsonb; end if;
   select coalesce(jsonb_agg(to_jsonb(o) order by o.ts desc), '[]'::jsonb) into res from (
-    select (data->>'ts')::bigint as ts, 'Order baru' as status, data->>'name' as name, data->>'phone' as phone, (data->>'qty')::numeric::int as qty, false as paid, public.pc_timur(substring(data->>'addr' from '.*\y(\d{5})\y')) as east
+    select (data->>'ts')::bigint as ts, 'Order baru' as status, data->>'name' as name, data->>'phone' as phone, data->>'addr' as addr, (data->>'qty')::numeric::int as qty, false as paid, public.pc_timur(substring(data->>'addr' from '.*\y(\d{5})\y')) as east
       from public.docs where col = 'borang' and data->>'via' = 'leader' and data->>'by' = who
     union all
-    select (data->>'ts')::bigint, 'Dalam jadual', data->'cust'->>'name', data->'cust'->>'phone', (data->>'qty')::numeric::int, (data->>'paid') is not null,
+    select (data->>'ts')::bigint, 'Dalam jadual', data->'cust'->>'name', data->'cust'->>'phone',
+           concat_ws(' ', data->'cust'->>'addr', case when position(coalesce(data->'cust'->>'pc', '') in coalesce(data->'cust'->>'addr', '')) = 0 then data->'cust'->>'pc' end),
+           (data->>'qty')::numeric::int, (data->>'paid') is not null,
            public.pc_timur(coalesce(nullif(data->'cust'->>'pc', ''), substring(data->'cust'->>'addr' from '.*\y(\d{5})\y')))
       from public.docs where col = 'orders' and data->>'borang' = 'true' and data->>'via' = 'leader' and data->>'by' = who
   ) o;
